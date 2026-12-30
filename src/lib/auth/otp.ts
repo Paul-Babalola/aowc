@@ -6,6 +6,10 @@ const OTP_TTL_MINUTES = 10;
 const MAX_ATTEMPTS_PER_EMAIL_PER_HOUR = 5;
 
 function generateOtp(): string {
+  // Allow a fixed dev OTP via env so demos and seeds are predictable
+  if (process.env.NODE_ENV !== "production" && process.env.DEV_OTP) {
+    return process.env.DEV_OTP;
+  }
   return crypto.randomInt(0, 10 ** OTP_LENGTH).toString().padStart(OTP_LENGTH, "0");
 }
 
@@ -31,11 +35,8 @@ export async function issueOtp(email: string, ipAddress?: string): Promise<strin
     update: {},
   });
 
-  // Invalidate previous unused tokens
-  await prisma.otpToken.updateMany({
-    where: { userId: user.id, usedAt: null, expiresAt: { gt: new Date() } },
-    data: { expiresAt: new Date() },
-  });
+  // Remove all previous tokens for this user so a re-issued code can reuse the same value
+  await prisma.otpToken.deleteMany({ where: { userId: user.id } });
 
   const token = generateOtp();
   const expiresAt = new Date(Date.now() + OTP_TTL_MINUTES * 60 * 1000);

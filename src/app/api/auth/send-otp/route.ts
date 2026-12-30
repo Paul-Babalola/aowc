@@ -17,7 +17,15 @@ export async function POST(req: NextRequest) {
 
   try {
     const otp = await issueOtp(parsed.data.email, req.headers.get("x-forwarded-for") ?? undefined);
-    await sendOtpEmail(parsed.data.email, otp);
+
+    const smtpConfigured = !!(process.env.SMTP_HOST && process.env.SMTP_PASS && process.env.SMTP_PASS !== "your-api-key");
+    if (smtpConfigured) {
+      await sendOtpEmail(parsed.data.email, otp);
+    } else {
+      // Dev mode: log to console instead of sending email
+      console.log(`\n[DEV] OTP for ${parsed.data.email}: ${otp}\n`);
+    }
+
     return NextResponse.json({ ok: true });
   } catch (err) {
     if (err instanceof Error && err.message === "TOO_MANY_REQUESTS") {
