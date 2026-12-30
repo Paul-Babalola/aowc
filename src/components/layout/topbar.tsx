@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 import { Bell, Search, LogOut, ChevronDown } from "lucide-react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -13,6 +14,7 @@ interface TopbarProps {
   userAvatarUrl?: string | null;
   breadcrumbs?: { label: string; href?: string }[];
   onLogout?: () => void;
+  unreadNotifications?: number;
 }
 
 export function Topbar({
@@ -21,6 +23,7 @@ export function Topbar({
   userAvatarUrl,
   breadcrumbs = [],
   onLogout,
+  unreadNotifications = 0,
 }: TopbarProps) {
   return (
     <header className="fixed left-60 right-0 top-0 z-20 flex h-14 items-center gap-3 border-b border-[var(--border)] bg-[var(--surface-card)] px-5">
@@ -56,9 +59,15 @@ export function Topbar({
       </button>
 
       {/* Notifications */}
-      <Button variant="ghost" size="icon" className="relative" aria-label="Notifications">
-        <Bell className="h-4 w-4" />
-        <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-[var(--brand-accent)]" />
+      <Button variant="ghost" size="icon" className="relative" aria-label="Notifications" asChild>
+        <Link href="/notifications">
+          <Bell className="h-4 w-4" />
+          {unreadNotifications > 0 && (
+            <span className="absolute right-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-bold text-white" style={{ backgroundColor: "var(--brand-primary)" }}>
+              {unreadNotifications > 9 ? "9+" : unreadNotifications}
+            </span>
+          )}
+        </Link>
       </Button>
 
       {/* User menu */}

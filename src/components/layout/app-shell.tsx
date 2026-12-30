@@ -13,6 +13,7 @@ interface AppShellProps {
   orgName?: string;
   orgSlug?: string;
   breadcrumbs?: { label: string; href?: string }[];
+  unreadNotifications?: number;
 }
 
 export function AppShell({
@@ -23,6 +24,7 @@ export function AppShell({
   orgName,
   orgSlug,
   breadcrumbs,
+  unreadNotifications = 0,
 }: AppShellProps) {
   const router = useRouter();
 
@@ -41,6 +43,7 @@ export function AppShell({
         userAvatarUrl={userAvatarUrl}
         breadcrumbs={breadcrumbs}
         onLogout={handleLogout}
+        unreadNotifications={unreadNotifications}
       />
       {/* Main content area */}
       <main className="ml-60 mt-14 min-h-[calc(100vh-56px)] p-6">
