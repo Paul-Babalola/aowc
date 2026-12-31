@@ -10,7 +10,7 @@ const patchSchema = z.object({
   locale: z.string().optional(),
 });
 
-export async function GET(req: NextRequest) {
+export async function GET() {
   const ctx = await requireOrg();
   if (isNextResponse(ctx)) return ctx;
 

@@ -33,9 +33,8 @@ export default async function KnowledgeArticlePage({ params }: Params) {
   });
   if (!item) notFound();
 
-  const [author, project] = await Promise.all([
+  const [author] = await Promise.all([
     prisma.user.findUnique({ where: { id: item.createdById }, select: { name: true, email: true } }),
-    item.sourceRef ? null : null,
   ]);
 
   return (

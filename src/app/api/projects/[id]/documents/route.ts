@@ -45,7 +45,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await getSession();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const { id: projectId } = await params;
+  await params;
   const { searchParams } = new URL(req.url);
   const docId = searchParams.get("docId");
   if (!docId) return NextResponse.json({ error: "docId required" }, { status: 400 });

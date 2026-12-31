@@ -38,7 +38,7 @@ const TABS = [
   { key: "docs",       label: "Docs" },
 ] as const;
 
-export function ProjectHeader({ id, name, status: _status, health, progress, activeTab }: ProjectHeaderProps) {
+export function ProjectHeader({ id, name, status: _, health, progress, activeTab }: ProjectHeaderProps) {
   const resolvedTab = activeTab ?? "list";
   return (
     <div className="space-y-3">

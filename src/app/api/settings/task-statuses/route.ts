@@ -21,7 +21,7 @@ const statusSchema = z.object({
   })).min(1).max(20),
 });
 
-export async function GET(_req: NextRequest) {
+export async function GET() {
   const ctx = await requireOrg();
   if (isNextResponse(ctx)) return ctx;
 

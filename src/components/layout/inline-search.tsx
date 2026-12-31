@@ -164,6 +164,7 @@ export function InlineSearch() {
           aria-label="Search"
           aria-expanded={showDropdown}
           aria-haspopup="listbox"
+          aria-controls="inline-search-listbox"
           role="combobox"
           aria-autocomplete="list"
         />
@@ -199,6 +200,7 @@ export function InlineSearch() {
             borderColor: "var(--border)",
             boxShadow: "0 16px 48px rgba(0,0,0,0.15)",
           }}
+          id="inline-search-listbox"
           role="listbox"
         >
           {results.length === 0 && !loading && (

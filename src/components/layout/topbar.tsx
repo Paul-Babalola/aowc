@@ -147,6 +147,7 @@ export function Topbar({
               }}
             >
               {safeAvatarUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={safeAvatarUrl}
                   alt={userName ?? userEmail ?? ""}

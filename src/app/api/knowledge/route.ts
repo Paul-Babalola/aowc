@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
   const parsed = createSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "Invalid input", details: parsed.error.flatten() }, { status: 400 });
 
-  const { title, content, tags, classification, sourceType, projectId, sourceRef } = parsed.data;
+  const { title, content, tags, classification, sourceType, projectId: _, sourceRef } = parsed.data;
 
   const item = await prisma.knowledgeItem.create({
     data: {

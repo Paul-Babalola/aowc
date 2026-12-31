@@ -1,9 +1,9 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { requireOrg, isNextResponse } from "@/lib/auth/require-org";
 import { prisma } from "@/lib/db/client";
 import { askClaude, AI_ENABLED } from "@/lib/ai/client";
 
-export async function POST(_req: NextRequest): Promise<NextResponse> {
+export async function POST(): Promise<NextResponse> {
   const ctx = await requireOrg();
   if (isNextResponse(ctx)) return ctx;
 

@@ -78,6 +78,7 @@ export default async function TeamDetailPage({ params }: PageProps) {
               return (
                 <li key={m.id} className="flex items-center gap-3 px-5 py-3">
                   {m.user.avatarUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
                     <img src={m.user.avatarUrl} alt={displayName} className="h-8 w-8 rounded-full object-cover" />
                   ) : (
                     <div

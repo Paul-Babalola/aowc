@@ -592,6 +592,7 @@ function ContributorsTab({ projectId, taskId }: { projectId: string; taskId: str
               <div key={c.id} className="flex items-center gap-3 px-4 py-3">
                 <div className="h-8 w-8 rounded-full bg-[var(--surface-bg)] flex items-center justify-center shrink-0">
                   {c.user.avatarUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
                     <img src={c.user.avatarUrl} alt="" className="h-8 w-8 rounded-full object-cover" />
                   ) : (
                     <span className="text-xs font-medium text-[var(--text-muted)]">

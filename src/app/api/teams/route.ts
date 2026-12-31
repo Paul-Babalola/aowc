@@ -10,7 +10,7 @@ const createSchema = z.object({
   departmentId: z.string().min(1),
 });
 
-export async function GET(_req: NextRequest) {
+export async function GET() {
   const ctx = await requireOrg();
   if (isNextResponse(ctx)) return ctx;
 

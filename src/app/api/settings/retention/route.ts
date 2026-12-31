@@ -11,7 +11,7 @@ const createSchema = z.object({
   legalHold: z.boolean().optional(),
 });
 
-export async function GET(req: NextRequest) {
+export async function GET() {
   const ctx = await requireOrg();
   if (isNextResponse(ctx)) return ctx;
 

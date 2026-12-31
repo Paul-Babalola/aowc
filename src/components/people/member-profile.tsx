@@ -100,6 +100,7 @@ export function MemberProfile({
       {/* Avatar + name */}
       <div className="flex items-center gap-4">
         {avatarUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
           <img src={avatarUrl} alt={displayName} className="h-16 w-16 rounded-full object-cover" />
         ) : (
           <div

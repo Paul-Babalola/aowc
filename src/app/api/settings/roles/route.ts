@@ -13,7 +13,7 @@ const createSchema = z.object({
   permissions: z.array(z.enum(VALID_PERMS)),
 });
 
-export async function GET(req: NextRequest) {
+export async function GET() {
   const ctx = await requireOrg();
   if (isNextResponse(ctx)) return ctx;
 

@@ -11,15 +11,7 @@ function parseHHMM(hhmm: string): { h: number; m: number } {
   return { h, m };
 }
 
-function toLocalMidnight(date: Date, tz: string): Date {
-  const str = new Intl.DateTimeFormat("en-CA", {
-    timeZone: tz,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(date);
-  return new Date(`${str}T00:00:00`);
-}
+
 
 function localDayOfWeek(date: Date, tz: string): number {
   return Number(

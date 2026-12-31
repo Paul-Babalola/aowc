@@ -35,7 +35,7 @@ export function DataTable<T extends DataTableRow>({
   rows,
   onRowClick,
   sortKey,
-  sortDir,
+  sortDir: _,
   onSort,
   emptyMessage = "No data to display.",
   showStatus = true,

@@ -9,7 +9,7 @@ const patchSchema = z.object({
   webhookUrl: z.string().url().nullable(),
 });
 
-export async function GET(_req: NextRequest) {
+export async function GET() {
   const ctx = await requireOrg();
   if (isNextResponse(ctx)) return ctx;
 

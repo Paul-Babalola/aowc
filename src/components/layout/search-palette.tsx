@@ -31,12 +31,7 @@ export function SearchPalette({ open, onClose }: { open: boolean; onClose: () =>
 
   useEffect(() => {
     if (open) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setQuery("");
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setResults([]);
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setSelected(0);
+      setQuery(""); setResults([]); setSelected(0); // eslint-disable-line react-hooks/set-state-in-effect
       const t = setTimeout(() => inputRef.current?.focus(), 50);
       return () => clearTimeout(t);
     }

@@ -54,7 +54,7 @@ export async function fireEventTriggers(
       const steps = (trigger.definition.stepsJson as Array<{ id: string }>) ?? [];
       const firstStepId = steps[0]?.id ?? null;
 
-      const { triggeredBy, organizationId: _orgId, ...rest } = payload;
+      const { triggeredBy, organizationId: _, ...rest } = payload;
       await prisma.workflowInstance.create({
         data: {
           definitionId: trigger.definitionId,

@@ -22,7 +22,7 @@ interface KanbanBoardProps {
   onAddTask?: (status: string) => void;
 }
 
-export function KanbanBoard({ tasks, projectId: _projectId, columns = DEFAULT_COLUMNS, onTaskMove, onAddTask }: KanbanBoardProps) {
+export function KanbanBoard({ tasks, projectId: _, columns = DEFAULT_COLUMNS, onTaskMove, onAddTask }: KanbanBoardProps) {
   const [dragging, setDragging] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState<string | null>(null);
 

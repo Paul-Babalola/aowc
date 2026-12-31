@@ -24,7 +24,7 @@ export async function GET() {
   });
   if (!config) return NextResponse.json(null);
   // Never return clientSecret
-  const { clientSecret: _secret, ...safe } = config;
+  const { clientSecret: _, ...safe } = config;
   return NextResponse.json(safe);
 }
 
@@ -43,7 +43,7 @@ export async function PUT(req: NextRequest) {
     create: { organizationId: ctx.organizationId, ...parsed.data },
     update: parsed.data,
   });
-  const { clientSecret: _secret, ...safe } = config;
+  const { clientSecret: _, ...safe } = config;
   return NextResponse.json(safe);
 }
 

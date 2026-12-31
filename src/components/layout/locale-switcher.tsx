@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 
 const LOCALES = [
   { code: "en", label: "EN" },
@@ -9,7 +8,6 @@ const LOCALES = [
 ] as const;
 
 export function LocaleSwitcher({ currentLocale }: { currentLocale: string }) {
-  const router = useRouter();
   const [loading, setLoading] = useState(false);
 
   async function switchLocale(locale: string) {

@@ -34,6 +34,7 @@ export function MemberCard({
         <CardContent className="p-5 flex flex-col gap-3">
           <div className="flex items-start gap-3">
             {avatarUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={avatarUrl}
                 alt={displayName}
