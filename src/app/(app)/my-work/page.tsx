@@ -24,6 +24,78 @@ function isOverdue(d: Date | null | undefined) {
   return new Date(d) < new Date();
 }
 
+type TaskRow = {
+  id: string;
+  title: string;
+  statusCategory: string;
+  status: string;
+  priority: string;
+  dueDate: Date | null;
+  project: { id: string; name: string };
+};
+
+function TaskTable({ tasks, label }: { tasks: TaskRow[]; label: string }) {
+  if (tasks.length === 0) return null;
+  return (
+    <div>
+      <h3 className="text-xs font-medium text-[var(--text-muted)] uppercase tracking-wide mb-2 px-1">
+        {label} ({tasks.length})
+      </h3>
+      <table className="data-table">
+        <thead>
+          <tr>
+            <th>Task</th>
+            <th>Project</th>
+            <th style={{ width: 100 }}>Priority</th>
+            <th style={{ width: 90 }}>Status</th>
+            <th style={{ width: 90, textAlign: "right" }}>Due</th>
+          </tr>
+        </thead>
+        <tbody>
+          {tasks.map((task) => {
+            const overdue = isOverdue(task.dueDate) && task.statusCategory !== "COMPLETED";
+            return (
+              <tr key={task.id}>
+                <td>
+                  <Link
+                    href={`/projects/${task.project.id}/list`}
+                    className="text-sm font-medium text-[var(--text-primary)] hover:text-[var(--brand-primary)] transition-colors"
+                  >
+                    {task.title}
+                  </Link>
+                </td>
+                <td className="text-sm text-[var(--text-muted)]">{task.project.name}</td>
+                <td>
+                  <Badge variant={priorityVariant(task.priority)}>
+                    {task.priority.charAt(0) + task.priority.slice(1).toLowerCase()}
+                  </Badge>
+                </td>
+                <td>
+                  <Badge variant="muted">
+                    {task.status.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())}
+                  </Badge>
+                </td>
+                <td style={{ textAlign: "right" }}>
+                  {task.dueDate ? (
+                    <span
+                      className="text-xs"
+                      style={{ color: overdue ? "var(--status-danger)" : "var(--text-muted)" }}
+                    >
+                      {fmtDate(task.dueDate)}
+                    </span>
+                  ) : (
+                    <span className="text-xs text-[var(--text-muted)]">—</span>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export default async function MyWorkPage() {
   const user = await getSession();
   if (!user) redirect("/login");
@@ -74,67 +146,6 @@ export default async function MyWorkPage() {
     (t) => !["ACTIVE", "NOT_STARTED", "WAITING"].includes(t.statusCategory)
   );
 
-  function TaskTable({ tasks, label }: { tasks: typeof myTasks; label: string }) {
-    if (tasks.length === 0) return null;
-    return (
-      <div>
-        <h3 className="text-xs font-medium text-[var(--text-muted)] uppercase tracking-wide mb-2 px-1">
-          {label} ({tasks.length})
-        </h3>
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th>Task</th>
-              <th>Project</th>
-              <th style={{ width: 100 }}>Priority</th>
-              <th style={{ width: 90 }}>Status</th>
-              <th style={{ width: 90, textAlign: "right" }}>Due</th>
-            </tr>
-          </thead>
-          <tbody>
-            {tasks.map((task) => {
-              const overdue = isOverdue(task.dueDate) && task.statusCategory !== "COMPLETED";
-              return (
-                <tr key={task.id}>
-                  <td>
-                    <Link
-                      href={`/projects/${task.project.id}/list`}
-                      className="text-sm font-medium text-[var(--text-primary)] hover:text-[var(--brand-primary)] transition-colors"
-                    >
-                      {task.title}
-                    </Link>
-                  </td>
-                  <td className="text-sm text-[var(--text-muted)]">{task.project.name}</td>
-                  <td>
-                    <Badge variant={priorityVariant(task.priority)}>
-                      {task.priority.charAt(0) + task.priority.slice(1).toLowerCase()}
-                    </Badge>
-                  </td>
-                  <td>
-                    <Badge variant="muted">
-                      {task.status.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())}
-                    </Badge>
-                  </td>
-                  <td style={{ textAlign: "right" }}>
-                    {task.dueDate ? (
-                      <span
-                        className="text-xs"
-                        style={{ color: overdue ? "var(--status-danger)" : "var(--text-muted)" }}
-                      >
-                        {fmtDate(task.dueDate)}
-                      </span>
-                    ) : (
-                      <span className="text-xs text-[var(--text-muted)]">—</span>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    );
-  }
 
   return (
     <div className="space-y-5">

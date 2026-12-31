@@ -39,7 +39,7 @@ export default function WorkCalendarsPage() {
     if (r.ok) setCalendars(await r.json());
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(); }, [load]); // eslint-disable-line react-hooks/set-state-in-effect
 
   async function create(data: Omit<WorkCalendar, "id" | "_count" | "holidays">) {
     const r = await fetch("/api/settings/work-calendars", {

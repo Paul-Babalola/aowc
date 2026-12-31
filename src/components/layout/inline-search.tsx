@@ -43,12 +43,16 @@ export function InlineSearch() {
   const search = useCallback(async (q: string) => {
     if (!q.trim()) {
       setResults([]);
+      setSelected(0);
       return;
     }
     setLoading(true);
     try {
       const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
-      if (res.ok) setResults(await res.json());
+      if (res.ok) {
+        setResults(await res.json());
+        setSelected(0);
+      }
     } finally {
       setLoading(false);
     }
@@ -61,10 +65,6 @@ export function InlineSearch() {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
   }, [query, search]);
-
-  useEffect(() => {
-    setSelected(0);
-  }, [results]);
 
   // ⌘K / Ctrl+K focuses the inline input
   useEffect(() => {

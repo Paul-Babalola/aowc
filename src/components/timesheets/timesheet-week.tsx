@@ -64,9 +64,7 @@ export function TimesheetWeek({ timesheetId, weekStart, initialStatus }: Props) 
       .finally(() => setLoading(false));
   }, [timesheetId]);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  useEffect(() => { load(); }, [load]); // eslint-disable-line react-hooks/set-state-in-effect
 
   function hoursForDay(day: Date): number {
     return entries

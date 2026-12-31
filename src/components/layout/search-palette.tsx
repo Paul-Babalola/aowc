@@ -31,19 +31,23 @@ export function SearchPalette({ open, onClose }: { open: boolean; onClose: () =>
 
   useEffect(() => {
     if (open) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setQuery("");
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setResults([]);
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setSelected(0);
-      setTimeout(() => inputRef.current?.focus(), 50);
+      const t = setTimeout(() => inputRef.current?.focus(), 50);
+      return () => clearTimeout(t);
     }
   }, [open]);
 
   const search = useCallback(async (q: string) => {
-    if (!q.trim()) { setResults([]); return; }
+    if (!q.trim()) { setResults([]); setSelected(0); return; }
     setLoading(true);
     try {
       const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
-      if (res.ok) setResults(await res.json());
+      if (res.ok) { setResults(await res.json()); setSelected(0); }
     } finally {
       setLoading(false);
     }
@@ -54,8 +58,6 @@ export function SearchPalette({ open, onClose }: { open: boolean; onClose: () =>
     debounceRef.current = setTimeout(() => search(query), 250);
     return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
   }, [query, search]);
-
-  useEffect(() => { setSelected(0); }, [results]);
 
   function navigate(href: string) {
     router.push(href);

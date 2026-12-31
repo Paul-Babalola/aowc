@@ -1,36 +1,71 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# AOWP — Adaptive Organizational Workflow Platform
 
-## Getting Started
+A full-stack platform for managing the operational layer of an organization: projects, teams, people, proposals, workflows, knowledge, and reports — all in one place.
 
-First, run the development server:
+**Live:** https://aowp-eight.vercel.app
+
+---
+
+## Stack
+
+| Layer | Tech |
+|-------|------|
+| Framework | Next.js 15 (App Router) |
+| Language | TypeScript |
+| Database | PostgreSQL via Supabase |
+| ORM | Prisma 7 (driver adapter) |
+| Auth | OTP email (magic link) via Resend |
+| Deployment | Vercel (auto-deploy on push to `main`) |
+| Styling | Tailwind CSS + CSS variables design system |
+
+## Modules
+
+- **Dashboard** — KPI tiles, activity feed, quick actions
+- **Projects** — Kanban board, task management, blockers, budget, timeline
+- **People** — Member profiles, invites, workload view
+- **Teams** — Team management with member assignment
+- **Proposals** — Bottom-up and top-down proposals with review workflows
+- **Workflows** — Visual step builder, trigger/schedule config, instance runner
+- **Knowledge** — Internal knowledge base with classification and tagging
+- **Reports** — Saved report configs with scheduled runs and export
+- **Settings** — Org config, roles, retention policies, integrations
+
+## Getting started locally
 
 ```bash
+# Install dependencies
+npm install
+
+# Copy env template and fill in values
+cp .env.example .env.local
+
+# Push schema to your database
+npx prisma db push
+
+# Seed demo data
+npx prisma db seed
+
+# Start dev server
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000. Log in with `demo@aowp.dev` and OTP `123456`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Environment variables
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+See `.env.example` for the full list. Required:
 
-## Learn More
+| Variable | Description |
+|----------|-------------|
+| `DATABASE_URL` | Postgres connection string (pooler) |
+| `DIRECT_URL` | Postgres direct connection (for migrations) |
+| `SESSION_SECRET` | Random 32-char string for session signing |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` | Email (Resend SMTP recommended) |
+| `EMAIL_FROM` | Sender address |
+| `NEXT_PUBLIC_APP_URL` | Public URL of the deployment |
 
-To learn more about Next.js, take a look at the following resources:
+## Deployment
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Pushes to `main` auto-deploy to Vercel. The Supabase database and Resend email provider are already wired up for the production environment.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+For schema changes, run `npx prisma db push` against the production database before deploying.

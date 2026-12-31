@@ -104,7 +104,7 @@ export default async function DashboardPage() {
     where: {
       project: { organizationId: orgId },
       status: { notIn: ["COMPLETED", "MISSED"] },
-      dueDate: { gte: new Date(), lte: new Date(Date.now() + 30 * 86400000) },
+      dueDate: { gte: new Date(), lte: new Date(new Date().getTime() + 30 * 86400000) },
     },
     orderBy: { dueDate: "asc" },
     take: 5,
