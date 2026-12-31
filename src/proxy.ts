@@ -4,9 +4,7 @@ const PUBLIC_PATHS = [
   "/login",
   "/verify",
   "/invitations",
-  "/api/auth/send-otp",
-  "/api/auth/verify-otp",
-  "/api/invitations",
+  "/api/auth/",
 ];
 
 export function proxy(request: NextRequest) {
