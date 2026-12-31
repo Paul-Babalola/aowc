@@ -96,6 +96,10 @@ export default function LoginPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Failed to send code");
+      if (data.sso) {
+        window.location.href = data.redirectUrl;
+        return;
+      }
       setStep("otp");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
