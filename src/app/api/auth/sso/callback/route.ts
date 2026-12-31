@@ -15,10 +15,7 @@ export async function GET(req: NextRequest) {
   const code  = req.nextUrl.searchParams.get("code")  ?? "";
   const state = req.nextUrl.searchParams.get("state") ?? "";
 
-  console.log("[SSO callback] provider:", provider, "callbackUrl:", CALLBACK_URL, "hasCode:", !!code, "stateMatch:", state === storedState, "hasVerifier:", !!codeVerifier);
-
   if (!code || !state || state !== storedState || !codeVerifier || !provider) {
-    console.error("[SSO callback] invalid state — provider:", provider, "code:", !!code, "stateMatch:", state === storedState, "verifier:", !!codeVerifier);
     return NextResponse.redirect(new URL("/login?error=invalid_state", appUrl));
   }
 
