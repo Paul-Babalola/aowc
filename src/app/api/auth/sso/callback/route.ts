@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Google, MicrosoftEntraId, decodeIdToken } from "arctic";
+import { Google, MicrosoftEntraId, decodeIdToken, OAuth2RequestError, ArcticFetchError } from "arctic";
 import { prisma } from "@/lib/db/client";
 import { SESSION_COOKIE_NAME, sessionCookieOptions } from "@/lib/auth/session";
 
@@ -15,7 +15,10 @@ export async function GET(req: NextRequest) {
   const code  = req.nextUrl.searchParams.get("code")  ?? "";
   const state = req.nextUrl.searchParams.get("state") ?? "";
 
+  console.log("[SSO callback] provider:", provider, "callbackUrl:", CALLBACK_URL, "hasCode:", !!code, "stateMatch:", state === storedState, "hasVerifier:", !!codeVerifier);
+
   if (!code || !state || state !== storedState || !codeVerifier || !provider) {
+    console.error("[SSO callback] invalid state — provider:", provider, "code:", !!code, "stateMatch:", state === storedState, "verifier:", !!codeVerifier);
     return NextResponse.redirect(new URL("/login?error=invalid_state", appUrl));
   }
 
@@ -66,6 +69,14 @@ export async function GET(req: NextRequest) {
       name  = claims.name  ?? null;
     }
   } catch (err) {
+    if (err instanceof OAuth2RequestError) {
+      console.error("[SSO] OAuth2 error:", err.code, err.message);
+      return NextResponse.redirect(new URL(`/login?error=sso_failed&detail=${err.code}`, appUrl));
+    }
+    if (err instanceof ArcticFetchError) {
+      console.error("[SSO] network error contacting provider:", err.message);
+      return NextResponse.redirect(new URL("/login?error=sso_network", appUrl));
+    }
     console.error("[SSO] token validation failed:", err);
     return NextResponse.redirect(new URL("/login?error=sso_failed", appUrl));
   }
