@@ -4,16 +4,19 @@ import { prisma } from "@/lib/db/client";
 import { SESSION_COOKIE_NAME, sessionCookieOptions } from "@/lib/auth/session";
 
 const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+const CALLBACK_URL = `${appUrl}/api/auth/sso/callback`;
 
 export async function GET(req: NextRequest) {
-  const provider = req.nextUrl.searchParams.get("provider") ?? "";
-  const orgSlug = req.cookies.get("sso_org")?.value ?? "";
-  const code = req.nextUrl.searchParams.get("code") ?? "";
-  const state = req.nextUrl.searchParams.get("state") ?? "";
-  const storedState = req.cookies.get("sso_state")?.value ?? "";
-  const codeVerifier = req.cookies.get("sso_code_verifier")?.value ?? "";
+  // provider and org come from cookies set during initiation — no query params needed
+  const provider   = req.cookies.get("sso_provider")?.value ?? "";
+  const orgSlug    = req.cookies.get("sso_org")?.value ?? "";
+  const storedState    = req.cookies.get("sso_state")?.value ?? "";
+  const codeVerifier   = req.cookies.get("sso_code_verifier")?.value ?? "";
 
-  if (!code || !state || state !== storedState || !codeVerifier) {
+  const code  = req.nextUrl.searchParams.get("code")  ?? "";
+  const state = req.nextUrl.searchParams.get("state") ?? "";
+
+  if (!code || !state || state !== storedState || !codeVerifier || !provider || !orgSlug) {
     return NextResponse.redirect(new URL("/login?error=invalid_state", appUrl));
   }
 
@@ -25,23 +28,22 @@ export async function GET(req: NextRequest) {
     return NextResponse.redirect(new URL("/login?error=sso_not_configured", appUrl));
   }
 
-  const callbackUrl = `${appUrl}/api/auth/sso/callback?provider=${provider}&org=${orgSlug}`;
   let email: string | null = null;
-  let name: string | null = null;
+  let name:  string | null = null;
 
   try {
     if (provider === "google") {
-      const google = new Google(ssoConfig.clientId, ssoConfig.clientSecret, callbackUrl);
+      const google = new Google(ssoConfig.clientId, ssoConfig.clientSecret, CALLBACK_URL);
       const tokens = await google.validateAuthorizationCode(code, codeVerifier);
       const claims = decodeIdToken(tokens.idToken()) as { email?: string; name?: string };
       email = claims.email ?? null;
-      name = claims.name ?? null;
+      name  = claims.name  ?? null;
     } else if (provider === "microsoft") {
       const ms = new MicrosoftEntraId(
         ssoConfig.tenantId ?? "common",
         ssoConfig.clientId,
         ssoConfig.clientSecret,
-        callbackUrl,
+        CALLBACK_URL,
       );
       const tokens = await ms.validateAuthorizationCode(code, codeVerifier);
       const claims = decodeIdToken(tokens.idToken()) as {
@@ -50,7 +52,7 @@ export async function GET(req: NextRequest) {
         preferred_username?: string;
       };
       email = claims.email ?? claims.preferred_username ?? null;
-      name = claims.name ?? null;
+      name  = claims.name  ?? null;
     }
   } catch (err) {
     console.error("[SSO] token validation failed:", err);
@@ -70,7 +72,6 @@ export async function GET(req: NextRequest) {
     user = await prisma.user.create({ data: { email, name } });
   }
 
-  // Verify the user has an active membership in this org before creating a session
   const membership = await prisma.organizationMember.findFirst({
     where: { userId: user.id, organizationId: ssoConfig.organization.id, status: "ACTIVE" },
   });
@@ -97,8 +98,10 @@ export async function GET(req: NextRequest) {
     expires: expiresAt,
     path: "/",
   });
+  // Clean up SSO temp cookies
   response.cookies.delete("sso_state");
   response.cookies.delete("sso_code_verifier");
   response.cookies.delete("sso_org");
+  response.cookies.delete("sso_provider");
   return response;
 }
