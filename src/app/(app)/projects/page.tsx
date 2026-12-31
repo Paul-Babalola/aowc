@@ -1,10 +1,11 @@
 import React from "react";
 import Link from "next/link";
-import { Plus, Search } from "lucide-react";
+import { Plus } from "lucide-react";
 import { redirect } from "next/navigation";
 import { getSessionWithMember } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/client";
 import { ProjectCard } from "@/components/projects/project-card";
+import { ProjectSearch } from "@/components/projects/project-search";
 import { Button } from "@/components/ui/button";
 import { ProjectStatus } from "@prisma/client";
 
@@ -67,16 +68,7 @@ export default async function ProjectsPage({ searchParams }: PageProps) {
 
       {/* Filters */}
       <div className="flex items-center gap-3 flex-wrap">
-        <form method="GET" className="relative">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--text-muted)]" />
-          <input
-            name="q"
-            defaultValue={q}
-            placeholder="Search projects…"
-            className="pl-8 pr-3 h-8 rounded-md border border-[var(--border)] text-sm bg-white text-[var(--text-primary)] w-52"
-          />
-          {statusFilter && <input type="hidden" name="status" value={statusFilter} />}
-        </form>
+        <ProjectSearch defaultValue={q} />
 
         <div className="tabs" style={{ marginBottom: 0, borderBottom: "none" }}>
           {STATUS_TABS.map((tab) => (

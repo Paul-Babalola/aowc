@@ -2,7 +2,7 @@
 
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { Search } from "lucide-react";
-import { useRef, useTransition } from "react";
+import { useRef, useTransition, useState, useEffect } from "react";
 import { Badge } from "@/components/ui/badge";
 
 interface Department { id: string; name: string }
@@ -20,6 +20,8 @@ export function PeopleFilters({ departments, roles, currentQ }: PeopleFiltersPro
   const searchParams = useSearchParams();
   const [, startTransition] = useTransition();
   const searchRef = useRef<HTMLInputElement>(null);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [searchVal, setSearchVal] = useState(currentQ ?? "");
 
   // Read active state from live searchParams so badges update instantly on click
   const activeDept = searchParams.get("departmentId") ?? undefined;
@@ -39,23 +41,28 @@ export function PeopleFilters({ departments, roles, currentQ }: PeopleFiltersPro
     });
   }
 
-  function handleSearch(e: React.FormEvent) {
-    e.preventDefault();
-    navigate({ q: searchRef.current?.value ?? "" });
-  }
+  useEffect(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      navigate({ q: searchVal });
+    }, 300);
+    return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
+  // navigate is recreated each render; only trigger on searchVal change
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchVal]);
 
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <form onSubmit={handleSearch} className="relative">
+      <div className="relative">
         <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--text-muted)]" />
         <input
           ref={searchRef}
-          name="q"
-          defaultValue={currentQ}
+          value={searchVal}
+          onChange={(e) => setSearchVal(e.target.value)}
           placeholder="Search members…"
           className="pl-8 pr-3 h-8 rounded-md border border-[var(--border)] text-sm bg-white text-[var(--text-primary)] w-52"
         />
-      </form>
+      </div>
 
       {departments.length > 0 && (
         <div className="flex items-center gap-1.5">

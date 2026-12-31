@@ -105,8 +105,8 @@ export default function LoginPage() {
     }
   }
 
-  async function handleVerify(e: React.FormEvent) {
-    e.preventDefault();
+  async function doVerify() {
+    if (loading) return;
     setError("");
     setLoading(true);
     try {
@@ -125,6 +125,11 @@ export default function LoginPage() {
       setLoading(false);
     }
   }
+
+  React.useEffect(() => {
+    if (otp.length === 6) doVerify();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [otp]);
 
   return (
     <div
@@ -307,7 +312,7 @@ export default function LoginPage() {
                   <span className="font-medium" style={{ color: "#4A4458" }}>{email}</span>
                 </p>
 
-                <form onSubmit={handleVerify} className="space-y-4">
+                <form onSubmit={(e) => { e.preventDefault(); doVerify(); }} className="space-y-4">
                   <div>
                     <label htmlFor="otp" className="block text-xs font-medium mb-1.5" style={{ color: "#4A4458" }}>
                       6-digit code
