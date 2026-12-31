@@ -7,7 +7,7 @@ import { prisma } from "@/lib/db/client";
 const schema = z.object({
   provider: z.enum(["google", "microsoft"]),
   clientId: z.string().min(1),
-  clientSecret: z.string().min(1),
+  clientSecret: z.string(),  // empty = keep existing on update
   tenantId: z.string().optional().nullable(),
   domain: z.string().optional().nullable(),
   isActive: z.boolean().default(true),
@@ -38,10 +38,12 @@ export async function PUT(req: NextRequest) {
   const parsed = schema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
 
+  const { clientSecret, ...rest } = parsed.data;
+  const updateData = clientSecret ? { ...rest, clientSecret } : rest;
   const config = await prisma.sSOConfig.upsert({
     where: { organizationId: ctx.organizationId },
-    create: { organizationId: ctx.organizationId, ...parsed.data },
-    update: parsed.data,
+    create: { organizationId: ctx.organizationId, ...rest, clientSecret },
+    update: updateData,
   });
   const { clientSecret: _, ...safe } = config;
   return NextResponse.json(safe);
