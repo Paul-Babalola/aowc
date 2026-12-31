@@ -104,7 +104,7 @@ export default function LoginPage() {
     }
   }
 
-  async function doVerify() {
+  async function doVerify(token = otp) {
     if (loading) return;
     setError("");
     setLoading(true);
@@ -112,7 +112,7 @@ export default function LoginPage() {
       const res = await fetch("/api/auth/verify-otp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, token: otp }),
+        body: JSON.stringify({ email, token }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Invalid code");
@@ -125,10 +125,6 @@ export default function LoginPage() {
     }
   }
 
-  React.useEffect(() => {
-    if (otp.length === 6) doVerify();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [otp]);
 
   return (
     <div
@@ -324,7 +320,11 @@ export default function LoginPage() {
                       maxLength={6}
                       placeholder="000000"
                       value={otp}
-                      onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
+                      onChange={(e) => {
+                        const val = e.target.value.replace(/\D/g, "");
+                        setOtp(val);
+                        if (val.length === 6) doVerify(val);
+                      }}
                       required
                       autoFocus
                       autoComplete="one-time-code"
