@@ -4,7 +4,6 @@ import React, { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2, ArrowRight, ChevronLeft, Building2 } from "lucide-react";
 
-const AVATARS = ["#4B006A", "#5e1080", "#7a1aa0", "#57FA5A"];
 
 function SSOSection() {
   const [orgSlug, setOrgSlug] = useState("");
@@ -351,24 +350,6 @@ export default function LoginPage() {
             )}
           </div>
 
-          {/* Social proof */}
-          <div className="flex items-center gap-3">
-            <div className="flex -space-x-2">
-              {AVATARS.map((bg, i) => (
-                <div
-                  key={i}
-                  className="h-8 w-8 rounded-full flex items-center justify-center text-xs font-bold ring-2 ring-white"
-                  style={{ background: bg, color: bg === "#57FA5A" ? "#1A0025" : "#fff", zIndex: AVATARS.length - i }}
-                >
-                  {String.fromCharCode(65 + i)}
-                </div>
-              ))}
-            </div>
-            <div>
-              <p className="text-sm font-semibold" style={{ color: "#1A1523" }}>500+ Teams</p>
-              <p className="text-xs" style={{ color: "#7B6F8A" }}>already on board</p>
-            </div>
-          </div>
         </div>
 
       </div>
