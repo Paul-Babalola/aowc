@@ -66,7 +66,7 @@ async function main() {
     },
   });
 
-  // Org membership
+  // Org membership — demo user
   await prisma.organizationMember.upsert({
     where: { organizationId_userId: { organizationId: org.id, userId: user.id } },
     update: {},
@@ -76,6 +76,25 @@ async function main() {
       roleId: ownerRole.id,
       departmentId: dept.id,
       positionTitle: "Platform Lead",
+      status: "ACTIVE",
+    },
+  });
+
+  // Org membership — Paul (admin user)
+  const paulUser = await prisma.user.upsert({
+    where: { email: "paulbabs2002@gmail.com" },
+    update: {},
+    create: { email: "paulbabs2002@gmail.com", name: "Paul Babalola", locale: "en" },
+  });
+  await prisma.organizationMember.upsert({
+    where: { organizationId_userId: { organizationId: org.id, userId: paulUser.id } },
+    update: {},
+    create: {
+      organizationId: org.id,
+      userId: paulUser.id,
+      roleId: ownerRole.id,
+      departmentId: dept.id,
+      positionTitle: "Admin",
       status: "ACTIVE",
     },
   });
