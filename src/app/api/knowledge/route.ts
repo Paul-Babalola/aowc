@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireOrg, isNextResponse } from "@/lib/auth/require-org";
+import { requirePermission, PERMISSIONS } from "@/lib/auth/permissions";
 import { prisma } from "@/lib/db/client";
+import { writeAudit } from "@/lib/db/audit";
 
 const createSchema = z.object({
   title: z.string().min(1).max(500),
@@ -21,6 +23,8 @@ export async function GET(req: NextRequest) {
   const q = searchParams.get("q") ?? undefined;
   const classification = searchParams.get("classification") ?? undefined;
 
+  const limit = Math.min(parseInt(searchParams.get("limit") ?? "100"), 500);
+
   const items = await prisma.knowledgeItem.findMany({
     where: {
       organizationId: ctx.organizationId,
@@ -33,6 +37,7 @@ export async function GET(req: NextRequest) {
       } : {}),
     },
     orderBy: { updatedAt: "desc" },
+    take: limit,
   });
 
   return NextResponse.json(items);
@@ -41,6 +46,8 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const ctx = await requireOrg();
   if (isNextResponse(ctx)) return ctx;
+  const denied = requirePermission(ctx, PERMISSIONS.KNOWLEDGE_MANAGE);
+  if (denied) return denied;
 
   const body = await req.json().catch(() => null);
   const parsed = createSchema.safeParse(body);
@@ -60,6 +67,8 @@ export async function POST(req: NextRequest) {
       createdById: ctx.userId,
     },
   });
+
+  await writeAudit({ organizationId: ctx.organizationId, actorId: ctx.userId, action: "knowledge.created", resourceType: "KnowledgeItem", resourceId: item.id, diff: { title: item.title } });
 
   return NextResponse.json(item, { status: 201 });
 }

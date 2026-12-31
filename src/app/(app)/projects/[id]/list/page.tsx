@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useTransition } from "react";
 import { useParams } from "next/navigation";
-import { Plus } from "lucide-react";
+import { Plus, Sparkles, X } from "lucide-react";
 import { ProjectHeader } from "@/components/projects/project-header";
 import { TaskRow } from "@/components/projects/task-row";
 import { TaskForm } from "@/components/projects/task-form";
@@ -24,6 +24,23 @@ export default function ProjectListPage() {
   const [showForm, setShowForm] = useState(false);
   const [loading, setLoading] = useState(true);
   const [, startTransition] = useTransition();
+  const [aiSummary, setAiSummary] = useState<string | null>(null);
+  const [aiLoading, setAiLoading] = useState(false);
+
+  async function summarizeWithAi() {
+    setAiLoading(true);
+    try {
+      const r = await fetch("/api/ai/summarize-project", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ projectId: id }),
+      });
+      const data = await r.json();
+      if (r.ok) setAiSummary(data.summary);
+    } finally {
+      setAiLoading(false);
+    }
+  }
 
   useEffect(() => {
     async function load() {
@@ -82,30 +99,46 @@ export default function ProjectListPage() {
         activeTab="list"
       />
 
+      {aiSummary && (
+        <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-bg)] px-4 py-3 flex gap-3">
+          <Sparkles className="h-4 w-4 mt-0.5 shrink-0 text-[var(--brand-primary)]" />
+          <p className="text-sm text-[var(--text-primary)] flex-1">{aiSummary}</p>
+          <button onClick={() => setAiSummary(null)} className="text-[var(--text-muted)] hover:text-[var(--text-primary)] shrink-0">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
       <div className="flex items-center justify-between">
         <span className="text-sm text-[var(--text-muted)]">{tasks.length} task{tasks.length !== 1 ? "s" : ""}</span>
-        <Button size="sm" onClick={() => setShowForm(true)}>
-          <Plus className="h-4 w-4 mr-1" />
-          Add Task
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button size="sm" variant="outline" onClick={summarizeWithAi} disabled={aiLoading}>
+            <Sparkles className="h-4 w-4 mr-1" />
+            {aiLoading ? "Summarizing…" : "AI Summary"}
+          </Button>
+          <Button size="sm" onClick={() => setShowForm(true)}>
+            <Plus className="h-4 w-4 mr-1" />
+            Add Task
+          </Button>
+        </div>
       </div>
 
-      <div className="rounded-xl border border-[var(--border)] overflow-hidden bg-white">
-        <table className="w-full text-sm">
+      <div className="card overflow-hidden">
+        <table className="data-table">
           <thead>
-            <tr className="border-b border-[var(--border)] bg-[var(--surface-bg)]">
-              <th className="w-6" />
-              <th className="py-2.5 pr-4 pl-1 text-left text-xs font-medium text-[var(--text-muted)] uppercase tracking-wide">Task</th>
-              <th className="py-2.5 pr-4 text-left text-xs font-medium text-[var(--text-muted)] uppercase tracking-wide">Status</th>
-              <th className="py-2.5 pr-4 text-left text-xs font-medium text-[var(--text-muted)] uppercase tracking-wide">Priority</th>
-              <th className="py-2.5 pr-4 text-left text-xs font-medium text-[var(--text-muted)] uppercase tracking-wide">Owner</th>
-              <th className="py-2.5 pr-2 text-right text-xs font-medium text-[var(--text-muted)] uppercase tracking-wide">Due</th>
+            <tr>
+              <th style={{ width: 32 }} />
+              <th>Task</th>
+              <th style={{ width: 140 }}>Status</th>
+              <th style={{ width: 120 }}>Priority</th>
+              <th style={{ width: 180 }}>Owner</th>
+              <th style={{ width: 100, textAlign: "right" }}>Due</th>
             </tr>
           </thead>
           <tbody>
             {tasks.length === 0 ? (
               <tr>
-                <td colSpan={6} className="py-12 text-center text-sm text-[var(--text-muted)]">
+                <td colSpan={6} style={{ textAlign: "center", padding: "48px 16px", color: "var(--text-muted)" }}>
                   No tasks yet — click &ldquo;Add Task&rdquo; to create the first one.
                 </td>
               </tr>

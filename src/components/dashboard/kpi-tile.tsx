@@ -1,64 +1,65 @@
 import React from "react";
-import { LucideIcon, TrendingUp, TrendingDown, Minus } from "lucide-react";
+import { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Card, CardContent } from "@/components/ui/card";
 
 interface KpiTileProps {
   label: string;
   value: string | number;
   icon: LucideIcon;
-  trend?: { value: number; label: string };
+  updatedAt?: string;
   iconColor?: string;
   className?: string;
 }
 
-export function KpiTile({ label, value, icon: Icon, trend, iconColor, className }: KpiTileProps) {
-  const trendPositive = trend && trend.value > 0;
-  const trendNeutral = trend && trend.value === 0;
+export function KpiTile({
+  label,
+  value,
+  icon: Icon,
+  updatedAt,
+  iconColor,
+  className,
+}: KpiTileProps) {
+  const resolvedColor = iconColor ?? "var(--brand-primary)";
 
   return (
-    <Card className={cn("", className)}>
-      <CardContent className="pt-5">
-        <div className="flex items-start justify-between">
-          <div>
-            <p className="text-xs font-medium text-[var(--text-muted)] uppercase tracking-wide">
-              {label}
-            </p>
-            <p className="mt-1 text-2xl font-semibold text-[var(--text-primary)]">{value}</p>
-            {trend && (
-              <div
-                className={cn(
-                  "mt-1 flex items-center gap-1 text-xs font-medium",
-                  trendNeutral
-                    ? "text-[var(--text-muted)]"
-                    : trendPositive
-                      ? "text-[var(--status-success)]"
-                      : "text-[var(--status-danger)]",
-                )}
-              >
-                {trendNeutral ? (
-                  <Minus className="h-3 w-3" />
-                ) : trendPositive ? (
-                  <TrendingUp className="h-3 w-3" />
-                ) : (
-                  <TrendingDown className="h-3 w-3" />
-                )}
-                <span>{trend.label}</span>
-              </div>
-            )}
-          </div>
-          <div
-            className="flex h-10 w-10 items-center justify-center rounded-xl"
-            style={{ backgroundColor: iconColor ? `${iconColor}18` : "var(--surface-bg)" }}
-          >
-            <Icon
-              className="h-5 w-5"
-              style={{ color: iconColor ?? "var(--brand-primary)" }}
-              strokeWidth={2}
-            />
-          </div>
+    <div
+      className={cn("stat-tile relative overflow-hidden", className)}
+      style={{ display: "flex", flexDirection: "column" }}
+    >
+      {/* Top row: label + icon circle */}
+      <div className="flex items-start justify-between">
+        <p className="stat-tile-label">{label}</p>
+        <div
+          className="flex shrink-0 items-center justify-center rounded-full"
+          style={{
+            width: 36,
+            height: 36,
+            background: "var(--brand-primary-light)",
+          }}
+        >
+          <Icon
+            style={{ width: 18, height: 18, color: resolvedColor }}
+            strokeWidth={1.75}
+          />
         </div>
-      </CardContent>
-    </Card>
+      </div>
+
+      {/* Large value */}
+      <p className="stat-tile-value">{value}</p>
+
+      {/* Footer — only shown when a real timestamp is provided */}
+      {updatedAt && (
+        <p className="stat-tile-sub mt-auto pt-3">{updatedAt}</p>
+      )}
+
+      {/* Decorative watermark icon */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute bottom-1 right-2"
+        style={{ opacity: 0.055 }}
+      >
+        <Icon style={{ width: 80, height: 80, color: resolvedColor }} strokeWidth={1} />
+      </div>
+    </div>
   );
 }

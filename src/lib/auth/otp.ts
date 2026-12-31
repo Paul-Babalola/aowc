@@ -48,25 +48,37 @@ export async function issueOtp(email: string, ipAddress?: string): Promise<strin
   return token;
 }
 
+const MAX_VERIFY_ATTEMPTS = 5;
+
 export async function verifyOtp(email: string, token: string): Promise<string | null> {
   const normalizedEmail = email.toLowerCase().trim();
 
-  const record = await prisma.otpToken.findFirst({
-    where: {
-      token,
-      usedAt: null,
-      expiresAt: { gt: new Date() },
-      user: { email: normalizedEmail },
-    },
-    include: { user: true },
+  const user = await prisma.user.findUnique({ where: { email: normalizedEmail } });
+  if (!user) return null;
+
+  const activeToken = await prisma.otpToken.findFirst({
+    where: { userId: user.id, usedAt: null, expiresAt: { gt: new Date() } },
+    orderBy: { createdAt: "desc" },
   });
 
-  if (!record) return null;
+  if (!activeToken) return null;
+
+  if (activeToken.failedAttempts >= MAX_VERIFY_ATTEMPTS) {
+    throw new Error("TOO_MANY_ATTEMPTS");
+  }
+
+  if (activeToken.token !== token) {
+    await prisma.otpToken.update({
+      where: { id: activeToken.id },
+      data: { failedAttempts: { increment: 1 } },
+    });
+    return null;
+  }
 
   await prisma.otpToken.update({
-    where: { id: record.id },
+    where: { id: activeToken.id },
     data: { usedAt: new Date() },
   });
 
-  return record.userId;
+  return user.id;
 }

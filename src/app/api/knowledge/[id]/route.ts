@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireOrg, isNextResponse } from "@/lib/auth/require-org";
+import { requirePermission, PERMISSIONS } from "@/lib/auth/permissions";
 import { prisma } from "@/lib/db/client";
+import { writeAudit } from "@/lib/db/audit";
 
 interface Params { params: Promise<{ id: string }> }
 
@@ -30,6 +32,8 @@ export async function GET(_req: NextRequest, { params }: Params) {
 export async function PATCH(req: NextRequest, { params }: Params) {
   const ctx = await requireOrg();
   if (isNextResponse(ctx)) return ctx;
+  const denied = requirePermission(ctx, PERMISSIONS.KNOWLEDGE_MANAGE);
+  if (denied) return denied;
 
   const { id } = await params;
   const item = await prisma.knowledgeItem.findFirst({
@@ -46,12 +50,16 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     data: parsed.data,
   });
 
+  await writeAudit({ organizationId: ctx.organizationId, actorId: ctx.userId, action: "knowledge.updated", resourceType: "KnowledgeItem", resourceId: id, diff: parsed.data });
+
   return NextResponse.json(updated);
 }
 
 export async function DELETE(_req: NextRequest, { params }: Params) {
   const ctx = await requireOrg();
   if (isNextResponse(ctx)) return ctx;
+  const denied = requirePermission(ctx, PERMISSIONS.KNOWLEDGE_MANAGE);
+  if (denied) return denied;
 
   const { id } = await params;
   const item = await prisma.knowledgeItem.findFirst({
@@ -60,6 +68,8 @@ export async function DELETE(_req: NextRequest, { params }: Params) {
   if (!item) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   await prisma.knowledgeItem.delete({ where: { id } });
+
+  await writeAudit({ organizationId: ctx.organizationId, actorId: ctx.userId, action: "knowledge.deleted", resourceType: "KnowledgeItem", resourceId: id });
 
   return new NextResponse(null, { status: 204 });
 }

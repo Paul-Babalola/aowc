@@ -6,7 +6,7 @@ import { TaskCard } from "./task-card";
 import { Button } from "@/components/ui/button";
 import type { TaskRowData } from "./task-row";
 
-const COLUMNS: { key: string; label: string }[] = [
+export const DEFAULT_COLUMNS: { key: string; label: string }[] = [
   { key: "backlog",     label: "Backlog" },
   { key: "todo",        label: "To Do" },
   { key: "in_progress", label: "In Progress" },
@@ -17,20 +17,21 @@ const COLUMNS: { key: string; label: string }[] = [
 interface KanbanBoardProps {
   tasks: TaskRowData[];
   projectId: string;
+  columns?: { key: string; label: string }[];
   onTaskMove?: (taskId: string, newStatus: string) => Promise<void>;
   onAddTask?: (status: string) => void;
 }
 
-export function KanbanBoard({ tasks, projectId: _projectId, onTaskMove, onAddTask }: KanbanBoardProps) {
+export function KanbanBoard({ tasks, projectId: _projectId, columns = DEFAULT_COLUMNS, onTaskMove, onAddTask }: KanbanBoardProps) {
   const [dragging, setDragging] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState<string | null>(null);
 
   const byStatus: Record<string, TaskRowData[]> = {};
-  for (const col of COLUMNS) byStatus[col.key] = [];
+  for (const col of columns) byStatus[col.key] = [];
   for (const task of tasks) {
     const col = task.status.toLowerCase().replace(/ /g, "_");
-    if (byStatus[col]) byStatus[col].push(task);
-    else if (byStatus["backlog"]) byStatus["backlog"].push(task);
+    const target = byStatus[col] ? col : (columns[0]?.key ?? "backlog");
+    byStatus[target]?.push(task);
   }
 
   async function handleDrop(colKey: string) {
@@ -42,7 +43,7 @@ export function KanbanBoard({ tasks, projectId: _projectId, onTaskMove, onAddTas
 
   return (
     <div className="flex gap-3 overflow-x-auto pb-4 min-h-[60vh]">
-      {COLUMNS.map((col) => (
+      {columns.map((col) => (
         <div
           key={col.key}
           className={[

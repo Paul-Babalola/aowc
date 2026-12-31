@@ -25,7 +25,7 @@ export default async function InvitePage() {
   ]);
 
   return (
-    <div className="space-y-5 max-w-lg">
+    <div className="space-y-5">
       <div className="flex items-center gap-2">
         <Button asChild variant="ghost" size="sm">
           <Link href="/people">

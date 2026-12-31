@@ -1,29 +1,40 @@
 import * as React from "react";
-import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
-const badgeVariants = cva(
-  "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium",
-  {
-    variants: {
-      variant: {
-        default: "bg-[var(--brand-primary)] text-white",
-        outline: "border border-[var(--border)] text-[var(--text-muted)]",
-        success: "bg-green-100 text-green-800",
-        warning: "bg-amber-100 text-amber-800",
-        danger:  "bg-red-100 text-red-700",
-        info:    "bg-blue-100 text-blue-700",
-        muted:   "bg-[var(--surface-bg)] text-[var(--text-muted)]",
-      },
-    },
-    defaultVariants: { variant: "default" },
-  },
-);
+type BadgeVariant =
+  | "default"
+  | "outline"
+  | "success"
+  | "warning"
+  | "danger"
+  | "info"
+  | "purple"
+  | "teal"
+  | "muted";
 
-export interface BadgeProps
-  extends React.HTMLAttributes<HTMLSpanElement>,
-    VariantProps<typeof badgeVariants> {}
+const variantClass: Record<BadgeVariant, string> = {
+  default:  "badge-grey",
+  // outline: visually distinct from default — same neutral palette but with an explicit border
+  outline:  "badge-grey border border-[var(--border-strong)]",
+  success:  "badge-green",
+  warning:  "badge-yellow",
+  danger:   "badge-red",
+  info:     "badge-blue",
+  purple:   "badge-purple",
+  teal:     "badge-teal",
+  // muted: semantic alias for default grey
+  muted:    "badge-grey",
+};
 
-export function Badge({ className, variant, ...props }: BadgeProps) {
-  return <span className={cn(badgeVariants({ variant }), className)} {...props} />;
+export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
+  variant?: BadgeVariant;
+}
+
+export function Badge({ className, variant = "default", ...props }: BadgeProps) {
+  return (
+    <span
+      className={cn("badge", variantClass[variant], className)}
+      {...props}
+    />
+  );
 }

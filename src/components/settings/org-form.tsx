@@ -44,31 +44,38 @@ export function OrgForm({ org }: OrgFormProps) {
   return (
     <form onSubmit={handleSubmit} className="space-y-5 max-w-md">
       <div className="space-y-1.5">
-        <label className="text-xs font-medium text-[var(--text-muted)] uppercase tracking-wide">Organisation Name</label>
+        <label className="text-xs font-medium uppercase tracking-wide" style={{ color: "var(--text-muted)" }}>
+          Organisation Name
+        </label>
         <input
           value={name}
           onChange={(e) => setName(e.target.value)}
           required
-          className="w-full h-9 rounded-md border border-[var(--border)] px-3 text-sm text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+          className="input"
         />
       </div>
 
       <div className="space-y-1.5">
-        <label className="text-xs font-medium text-[var(--text-muted)] uppercase tracking-wide">Slug</label>
+        <label className="text-xs font-medium uppercase tracking-wide" style={{ color: "var(--text-muted)" }}>
+          Slug
+        </label>
         <input
           value={org.slug}
           disabled
-          className="w-full h-9 rounded-md border border-[var(--border)] px-3 text-sm text-[var(--text-muted)] bg-[var(--surface-bg)] cursor-not-allowed"
+          className="input"
+          style={{ background: "var(--surface-bg)", color: "var(--text-muted)", cursor: "not-allowed" }}
         />
-        <p className="text-xs text-[var(--text-muted)]">Slug cannot be changed after creation.</p>
+        <p className="text-xs" style={{ color: "var(--text-muted)" }}>Slug cannot be changed after creation.</p>
       </div>
 
       <div className="space-y-1.5">
-        <label className="text-xs font-medium text-[var(--text-muted)] uppercase tracking-wide">Locale</label>
+        <label className="text-xs font-medium uppercase tracking-wide" style={{ color: "var(--text-muted)" }}>
+          Locale
+        </label>
         <select
           value={locale}
           onChange={(e) => setLocale(e.target.value)}
-          className="w-full h-9 rounded-md border border-[var(--border)] px-3 text-sm text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+          className="input"
         >
           {LOCALES.map((l) => (
             <option key={l.value} value={l.value}>{l.label}</option>
@@ -76,7 +83,7 @@ export function OrgForm({ org }: OrgFormProps) {
         </select>
       </div>
 
-      {error && <p className="text-xs text-red-600">{error}</p>}
+      {error && <p className="text-xs" style={{ color: "var(--status-danger)" }}>{error}</p>}
 
       <Button type="submit" size="sm" disabled={saving}>
         {saving ? "Saving…" : saved ? "Saved!" : "Save Changes"}

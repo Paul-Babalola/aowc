@@ -5,6 +5,9 @@ import { prisma } from "@/lib/db/client";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { ProposalReviewForm } from "@/components/proposals/proposal-review-form";
+import { WithdrawButton } from "@/components/proposals/withdraw-button";
+import { DelegateButton } from "@/components/proposals/delegate-button";
+import { ProposalDocuments } from "@/components/proposals/proposal-documents";
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -52,8 +55,21 @@ export default async function ProposalDetailPage({ params }: PageProps) {
   const isSubmitter = proposal.submittedById === user.id;
   const canClose = isSubmitter && (proposal.status === "SUBMITTED" || proposal.status === "IN_REVIEW");
 
+  // Fetch org members for delegation
+  const currentMember = await prisma.organizationMember.findFirst({
+    where: { userId: user.id, status: "ACTIVE" },
+    select: { organizationId: true },
+  });
+  const orgMembers = currentMember
+    ? await prisma.organizationMember.findMany({
+        where: { organizationId: currentMember.organizationId, status: "ACTIVE" },
+        select: { id: true, user: { select: { name: true, email: true } } },
+      })
+    : [];
+  const delegateMembers = orgMembers.map((m) => ({ id: m.id, name: m.user.name, email: m.user.email }));
+
   return (
-    <div className="max-w-3xl space-y-5">
+    <div className="space-y-5">
       <div className="flex items-center gap-2 text-sm text-[var(--text-muted)]">
         <Link href="/proposals" className="hover:text-[var(--text-primary)]">Proposals</Link>
         <span>/</span>
@@ -87,24 +103,11 @@ export default async function ProposalDetailPage({ params }: PageProps) {
       </Card>
 
       {/* Close proposal */}
-      {canClose && (
-        <form action={`/api/proposals/${id}`} method="PATCH">
-          <Link
-            href="#"
-            onClick={async (e) => {
-              e.preventDefault();
-              await fetch(`/api/proposals/${id}`, {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ status: "WITHDRAWN" }),
-              });
-              window.location.href = "/proposals";
-            }}
-            className="inline-flex items-center px-3 h-8 rounded-md border border-[var(--border)] text-xs font-medium text-[var(--text-muted)] hover:bg-[var(--surface-bg)] transition-colors"
-          >
-            Withdraw Proposal
-          </Link>
-        </form>
+      {canClose && <WithdrawButton proposalId={id} />}
+
+      {/* Delegate review */}
+      {!isSubmitter && proposal.status !== "APPROVED" && proposal.status !== "REJECTED" && proposal.status !== "WITHDRAWN" && (
+        <DelegateButton proposalId={id} members={delegateMembers} />
       )}
 
       {/* Reviews */}
@@ -143,6 +146,9 @@ export default async function ProposalDetailPage({ params }: PageProps) {
           <ProposalReviewForm proposalId={id} />
         )}
       </div>
+
+      {/* Documents */}
+      <ProposalDocuments proposalId={id} currentUserId={user.id} />
     </div>
   );
 }

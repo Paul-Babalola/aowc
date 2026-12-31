@@ -48,10 +48,10 @@ export function MemberCard({
               </div>
             )}
             <div className="min-w-0 flex-1">
-              <p className="font-semibold text-[var(--text-primary)] truncate group-hover:text-[var(--brand-primary)] transition-colors">
+              <p className="font-semibold text-[var(--text-primary)] group-hover:text-[var(--brand-primary)] transition-colors">
                 {displayName}
               </p>
-              <p className="text-xs text-[var(--text-muted)] truncate">{email}</p>
+              <p className="text-xs text-[var(--text-muted)]">{email}</p>
             </div>
             <Badge
               variant={status === "ACTIVE" ? "success" : "muted"}

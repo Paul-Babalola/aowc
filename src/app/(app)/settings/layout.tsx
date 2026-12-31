@@ -3,9 +3,11 @@ import { SettingsNav } from "@/components/settings/settings-nav";
 export default function SettingsLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-lg font-semibold text-[var(--text-primary)]">Settings</h1>
-        <p className="text-sm text-[var(--text-muted)]">Manage your organisation settings</p>
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Settings</h1>
+          <p className="page-subtitle">Manage your organisation settings</p>
+        </div>
       </div>
       <div className="flex gap-8">
         <SettingsNav />

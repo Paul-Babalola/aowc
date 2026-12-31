@@ -33,7 +33,7 @@ export default function NewWorkflowPage() {
   }
 
   return (
-    <div className="p-6 max-w-2xl mx-auto">
+    <div>
       <h1 className="text-2xl font-bold text-[var(--text-primary)] mb-6">New Workflow</h1>
       <form onSubmit={handleSubmit} className="space-y-4 bg-[var(--surface-card)] border border-[var(--border)] rounded-lg p-6">
         <div>
@@ -54,7 +54,7 @@ export default function NewWorkflowPage() {
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Optional description"
             rows={3}
-            className="w-full border border-[var(--border)] rounded-md px-3 py-2 text-sm text-[var(--text-primary)] bg-white resize-none focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+            className="w-full border border-[var(--border)] rounded-md px-3 py-2 text-sm text-[var(--text-primary)] bg-white resize-none"
           />
         </div>
         {error && <p className="text-sm text-[var(--status-danger)]">{error}</p>}

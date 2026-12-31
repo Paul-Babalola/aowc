@@ -2,6 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db/client";
 import { requireOrg, isNextResponse } from "@/lib/auth/require-org";
+import { requirePermission, PERMISSIONS } from "@/lib/auth/permissions";
+
+const PROJECT_STATUSES = ["PLANNING", "ACTIVE", "ON_HOLD", "COMPLETED", "CANCELLED"] as const;
+type ProjectStatus = typeof PROJECT_STATUSES[number];
+function isValidProjectStatus(s: string): s is ProjectStatus {
+  return (PROJECT_STATUSES as readonly string[]).includes(s);
+}
 import { writeAudit } from "@/lib/db/audit";
 
 const createSchema = z.object({
@@ -12,6 +19,8 @@ const createSchema = z.object({
   targetDate: z.string().datetime({ offset: true }).optional().nullable(),
   estimatedBudget: z.number().optional().nullable(),
   currency: z.string().default("USD"),
+  isTemplate: z.boolean().optional(),
+  templateId: z.string().optional().nullable(),
 });
 
 export async function GET(req: NextRequest) {
@@ -21,11 +30,13 @@ export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const status = searchParams.get("status");
   const q = searchParams.get("q");
+  const templatesOnly = searchParams.get("templates") === "true";
 
   const projects = await prisma.project.findMany({
     where: {
       organizationId: ctx.organizationId,
-      ...(status ? { status: status as never } : {}),
+      ...(templatesOnly ? { isTemplate: true } : {}),
+      ...(status && isValidProjectStatus(status) ? { status } : {}),
       ...(q ? { name: { contains: q, mode: "insensitive" } } : {}),
     },
     orderBy: { updatedAt: "desc" },
@@ -44,6 +55,8 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const ctx = await requireOrg();
   if (isNextResponse(ctx)) return ctx;
+  const denied = requirePermission(ctx, PERMISSIONS.PROJECTS_CREATE);
+  if (denied) return denied;
 
   const body = await req.json().catch(() => null);
   const parsed = createSchema.safeParse(body);
@@ -51,7 +64,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
 
-  const { name, description, status, startDate, targetDate, estimatedBudget, currency } = parsed.data;
+  const { name, description, status, startDate, targetDate, estimatedBudget, currency, isTemplate, templateId } = parsed.data;
 
   const project = await prisma.project.create({
     data: {
@@ -64,11 +77,34 @@ export async function POST(req: NextRequest) {
       estimatedBudget: estimatedBudget ?? null,
       currency,
       createdById: ctx.userId,
+      isTemplate: isTemplate ?? false,
+      templateId: templateId ?? null,
       members: {
         create: { memberId: ctx.memberId, role: "MANAGER" },
       },
     },
   });
+
+  // Copy tasks from template if one was specified
+  if (templateId) {
+    const templateTasks = await prisma.task.findMany({
+      where: { projectId: templateId, parentId: null },
+      select: { title: true, description: true, priority: true, estimatedHours: true, position: true },
+    });
+    if (templateTasks.length > 0) {
+      await prisma.task.createMany({
+        data: templateTasks.map((t) => ({
+          projectId: project.id,
+          title: t.title,
+          description: t.description,
+          priority: t.priority,
+          estimatedHours: t.estimatedHours,
+          position: t.position,
+          createdById: ctx.userId,
+        })),
+      });
+    }
+  }
 
   await writeAudit({
     organizationId: ctx.organizationId,
@@ -76,7 +112,7 @@ export async function POST(req: NextRequest) {
     action: "project.create",
     resourceType: "Project",
     resourceId: project.id,
-    diff: { name },
+    diff: { name, fromTemplate: templateId ?? undefined },
     projectId: project.id,
   });
 

@@ -2,7 +2,8 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Bell, CheckCheck, MessageSquare, AtSign, GitBranch, Info, CheckSquare } from "lucide-react";
+import { Bell, CheckCheck, MessageSquare, AtSign, GitBranch, Info, CheckSquare, Lightbulb, AlertTriangle } from "lucide-react";
+import { formatDistanceToNow } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -19,24 +20,14 @@ interface NotificationItem {
 }
 
 function typeIcon(type: string) {
-  switch (type) {
-    case "TASK_ASSIGNED":  return <CheckSquare className="h-4 w-4 text-blue-500" />;
-    case "COMMENT":        return <MessageSquare className="h-4 w-4 text-purple-500" />;
-    case "MENTION":        return <AtSign className="h-4 w-4 text-amber-500" />;
-    case "WORKFLOW_STEP":  return <GitBranch className="h-4 w-4 text-green-500" />;
-    default:               return <Info className="h-4 w-4 text-[var(--text-muted)]" />;
-  }
-}
-
-function timeAgo(iso: string) {
-  const diff = Date.now() - new Date(iso).getTime();
-  const mins = Math.floor(diff / 60000);
-  if (mins < 1) return "just now";
-  if (mins < 60) return `${mins}m ago`;
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
-  const days = Math.floor(hrs / 24);
-  return `${days}d ago`;
+  const t = type.toLowerCase();
+  if (t === "task_assigned" || t === "task.assigned") return <CheckSquare className="h-4 w-4 text-blue-500" />;
+  if (t === "task.comment" || t === "comment") return <MessageSquare className="h-4 w-4 text-purple-500" />;
+  if (t === "mention") return <AtSign className="h-4 w-4 text-amber-500" />;
+  if (t === "workflow_step" || t.startsWith("workflow")) return <GitBranch className="h-4 w-4 text-green-500" />;
+  if (t.startsWith("proposal")) return <Lightbulb className="h-4 w-4 text-amber-500" />;
+  if (t.startsWith("blocker")) return <AlertTriangle className="h-4 w-4 text-red-500" />;
+  return <Info className="h-4 w-4 text-[var(--text-muted)]" />;
 }
 
 interface Props {
@@ -69,18 +60,18 @@ export function NotificationList({ notifications: initial }: Props) {
 
   async function handleClick(item: NotificationItem) {
     if (!item.isRead) await markRead(item.id);
-    if (item.link) {
+    if (item.link && item.link.startsWith("/")) {
       router.push(item.link);
     }
   }
 
   return (
-    <div className="space-y-5 max-w-2xl">
-      <div className="flex items-center justify-between gap-4">
+    <div className="space-y-5">
+      <div className="page-header">
         <div>
-          <h1 className="text-lg font-semibold text-[var(--text-primary)]">Notifications</h1>
+          <h1 className="page-title">Notifications</h1>
           {unreadCount > 0 && (
-            <p className="text-sm text-[var(--text-muted)]">{unreadCount} unread</p>
+            <p className="page-subtitle">{unreadCount} unread</p>
           )}
         </div>
         {unreadCount > 0 && (
@@ -91,21 +82,16 @@ export function NotificationList({ notifications: initial }: Props) {
         )}
       </div>
 
-      <div className="flex gap-1 border-b border-[var(--border)]">
+      <div className="tabs">
         {(["all", "unread"] as const).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
-            className={cn(
-              "px-4 py-2 text-sm font-medium transition-colors border-b-2 -mb-px",
-              tab === t
-                ? "border-[var(--brand-primary)] text-[var(--brand-primary)]"
-                : "border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]",
-            )}
+            className={cn("tab", tab === t && "active")}
           >
             {t === "all" ? "All" : "Unread"}
             {t === "unread" && unreadCount > 0 && (
-              <Badge variant="default" className="ml-1.5 text-xs py-0 px-1.5">
+              <Badge variant="default" className="ml-1.5" style={{ fontSize: 10, padding: "1px 6px" }}>
                 {unreadCount}
               </Badge>
             )}
@@ -125,11 +111,12 @@ export function NotificationList({ notifications: initial }: Props) {
       ) : (
         <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-card)] overflow-hidden divide-y divide-[var(--border)]">
           {visible.map((item) => (
-            <div
+            <button
               key={item.id}
+              type="button"
               onClick={() => handleClick(item)}
               className={cn(
-                "flex items-start gap-3 px-5 py-4 cursor-pointer transition-colors hover:bg-[var(--surface-bg)]",
+                "w-full text-left flex items-start gap-3 px-5 py-4 transition-colors hover:bg-[var(--surface-bg)]",
                 !item.isRead && "bg-[var(--brand-primary)]/[0.03]",
               )}
             >
@@ -145,7 +132,9 @@ export function NotificationList({ notifications: initial }: Props) {
                 {item.body && (
                   <p className="text-xs text-[var(--text-muted)] mt-0.5 line-clamp-2">{item.body}</p>
                 )}
-                <p className="text-xs text-[var(--text-muted)] mt-1">{timeAgo(item.createdAt)}</p>
+                <p className="text-xs text-[var(--text-muted)] mt-1">
+                  {formatDistanceToNow(new Date(item.createdAt), { addSuffix: true })}
+                </p>
               </div>
 
               {!item.isRead && (
@@ -154,7 +143,7 @@ export function NotificationList({ notifications: initial }: Props) {
                   style={{ backgroundColor: "var(--brand-accent)" }}
                 />
               )}
-            </div>
+            </button>
           ))}
         </div>
       )}

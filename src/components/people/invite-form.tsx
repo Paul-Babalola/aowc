@@ -70,7 +70,7 @@ export function InviteForm({ roles, departments }: InviteFormProps) {
           type="email"
           required
           placeholder="colleague@company.com"
-          className="w-full h-9 rounded-md border border-[var(--border)] px-3 text-sm bg-white text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+          className="w-full h-9 rounded-md border border-[var(--border)] px-3 text-sm bg-white text-[var(--text-primary)]"
         />
       </div>
 
@@ -81,7 +81,7 @@ export function InviteForm({ roles, departments }: InviteFormProps) {
         <select
           name="roleId"
           required
-          className="w-full h-9 rounded-md border border-[var(--border)] px-3 text-sm bg-white text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+          className="w-full h-9 rounded-md border border-[var(--border)] px-3 text-sm bg-white text-[var(--text-primary)]"
         >
           <option value="">Select a role…</option>
           {roles.map((r) => (
@@ -96,7 +96,7 @@ export function InviteForm({ roles, departments }: InviteFormProps) {
         </label>
         <select
           name="departmentId"
-          className="w-full h-9 rounded-md border border-[var(--border)] px-3 text-sm bg-white text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+          className="w-full h-9 rounded-md border border-[var(--border)] px-3 text-sm bg-white text-[var(--text-primary)]"
         >
           <option value="">None</option>
           {departments.map((d) => (
@@ -113,7 +113,7 @@ export function InviteForm({ roles, departments }: InviteFormProps) {
           name="positionTitle"
           type="text"
           placeholder="e.g. Senior Engineer"
-          className="w-full h-9 rounded-md border border-[var(--border)] px-3 text-sm bg-white text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+          className="w-full h-9 rounded-md border border-[var(--border)] px-3 text-sm bg-white text-[var(--text-primary)]"
         />
       </div>
 

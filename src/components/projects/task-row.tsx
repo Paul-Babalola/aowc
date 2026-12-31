@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { ChevronRight, GripVertical } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -44,7 +45,7 @@ interface TaskRowProps {
 
 const STATUS_OPTIONS = ["backlog", "todo", "in_progress", "in_review", "done"];
 
-export function TaskRow({ task, projectId: _projectId, onStatusChange }: TaskRowProps) {
+export function TaskRow({ task, projectId, onStatusChange }: TaskRowProps) {
   const [showStatusMenu, setShowStatusMenu] = useState(false);
   const due = task.dueDate ? new Date(task.dueDate) : null;
   const isOverdue = due && due < new Date() && task.status !== "done" && task.status !== "completed";
@@ -61,7 +62,12 @@ export function TaskRow({ task, projectId: _projectId, onStatusChange }: TaskRow
           ) : (
             <span className="w-3.5" />
           )}
-          <span className="font-medium text-sm text-[var(--text-primary)] line-clamp-1">{task.title}</span>
+          <Link
+              href={`/projects/${projectId}/tasks/${task.id}`}
+              className="font-medium text-sm text-[var(--text-primary)] hover:text-[var(--brand-primary)] hover:underline line-clamp-1 transition-colors"
+            >
+              {task.title}
+            </Link>
         </div>
       </td>
       <td className="py-2.5 pr-4">

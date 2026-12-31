@@ -3,6 +3,27 @@ import { z } from "zod";
 import { prisma } from "@/lib/db/client";
 import { requireOrg, isNextResponse } from "@/lib/auth/require-org";
 import { writeAudit } from "@/lib/db/audit";
+import { sendNotification } from "@/lib/db/notify";
+
+export async function GET(_req: NextRequest, { params }: { params: Params }) {
+  const ctx = await requireOrg();
+  if (isNextResponse(ctx)) return ctx;
+
+  const { id, taskId } = await params;
+
+  const task = await prisma.task.findFirst({
+    where: { id: taskId, projectId: id, project: { organizationId: ctx.organizationId } },
+    include: {
+      ownerMember: { include: { user: { select: { id: true, name: true, avatarUrl: true } } } },
+      subtasks: { select: { id: true, title: true, status: true, priority: true } },
+      dependsOn: { include: { dependsOn: { select: { id: true, title: true, status: true } } } },
+      milestone: { select: { id: true, title: true } },
+    },
+  });
+
+  if (!task) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  return NextResponse.json(task);
+}
 
 const updateSchema = z.object({
   title: z.string().min(1).max(500).optional(),
@@ -46,7 +67,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Params }) {
       completedAt: data.completedAt !== undefined ? (data.completedAt ? new Date(data.completedAt) : null) : undefined,
     },
     include: {
-      ownerMember: { include: { user: { select: { name: true, avatarUrl: true } } } },
+      ownerMember: { include: { user: { select: { id: true, name: true, avatarUrl: true } } } },
     },
   });
 
@@ -59,6 +80,19 @@ export async function PATCH(req: NextRequest, { params }: { params: Params }) {
     diff: { before: task, after: data },
     projectId: id,
   });
+
+  // Notify new owner when task is reassigned
+  if (data.ownerMemberId && data.ownerMemberId !== task.ownerMemberId && updated.ownerMember?.user.id) {
+    void sendNotification({
+      organizationId: ctx.organizationId,
+      recipientId: updated.ownerMember.user.id,
+      senderId: ctx.userId,
+      type: "task.assigned",
+      title: "You were assigned a task",
+      body: updated.title,
+      link: `/projects/${id}/tasks/${taskId}`,
+    });
+  }
 
   return NextResponse.json(updated);
 }

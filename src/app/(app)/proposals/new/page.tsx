@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 
 export default function NewProposalPage() {
@@ -14,9 +16,47 @@ export default function NewProposalPage() {
   const [category, setCategory] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [aiDrafting, setAiDrafting] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+
+  async function draftWithAi() {
+    if (!title.trim()) return;
+    setAiDrafting(true);
+    setAiError(null);
+    try {
+      const res = await fetch("/api/ai/draft-proposal", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: title.trim(), context: description }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAiError(res.status === 503 ? "AI is not configured. Set ANTHROPIC_API_KEY to enable this feature." : (data.error ?? "AI generation failed"));
+        return;
+      }
+      const parts: string[] = [];
+      if (data.description) parts.push(data.description);
+      if (data.rationale) parts.push(`\nRationale: ${data.rationale}`);
+      if (data.expectedImpact) parts.push(`\nExpected Impact: ${data.expectedImpact}`);
+      if (parts.length > 0) setDescription(parts.join(""));
+    } finally {
+      setAiDrafting(false);
+    }
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+
+    const errors: Record<string, string> = {};
+    if (!title.trim()) errors.title = "Title is required";
+    if (!description.trim()) errors.description = "Description is required";
+    if (Object.keys(errors).length) {
+      setFieldErrors(errors);
+      return;
+    }
+    setFieldErrors({});
+
     setSaving(true);
     setError(null);
     try {
@@ -38,63 +78,89 @@ export default function NewProposalPage() {
   }
 
   return (
-    <div className="max-w-2xl space-y-5">
-      <div className="flex items-center gap-2 text-sm text-[var(--text-muted)]">
+    <div className="space-y-5">
+      <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-sm text-[var(--text-muted)]">
         <Link href="/proposals" className="hover:text-[var(--text-primary)]">Proposals</Link>
-        <span>/</span>
-        <span className="text-[var(--text-primary)]">New</span>
-      </div>
+        <span aria-hidden="true">/</span>
+        <span className="text-[var(--text-primary)]" aria-current="page">New</span>
+      </nav>
       <h1 className="text-lg font-semibold text-[var(--text-primary)]">New Proposal</h1>
 
       <Card>
         <CardContent className="p-6">
-          <form onSubmit={handleSubmit} className="space-y-5">
+          <form onSubmit={handleSubmit} className="space-y-5" noValidate>
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-[var(--text-muted)] uppercase tracking-wide">Title</label>
-              <input
+              <label htmlFor="proposal-title" className="text-xs font-medium text-[var(--text-muted)] uppercase tracking-wide">
+                Title
+              </label>
+              <Input
+                id="proposal-title"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                required
                 placeholder="Proposal title…"
-                className="w-full h-9 rounded-md border border-[var(--border)] px-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+                aria-describedby={fieldErrors.title ? "title-error" : undefined}
               />
+              {fieldErrors.title && (
+                <p id="title-error" className="text-xs text-red-600">{fieldErrors.title}</p>
+              )}
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-[var(--text-muted)] uppercase tracking-wide">Description</label>
+              <div className="flex items-center justify-between">
+                <label htmlFor="proposal-description" className="text-xs font-medium text-[var(--text-muted)] uppercase tracking-wide">
+                  Description
+                </label>
+                {title.trim() && (
+                  <Button type="button" variant="outline" size="sm" disabled={aiDrafting} onClick={draftWithAi}
+                    className="h-7 text-xs px-2.5">
+                    <Sparkles className="h-3 w-3 mr-1" />
+                    {aiDrafting ? "Drafting…" : "AI Draft Body"}
+                  </Button>
+                )}
+              </div>
               <textarea
+                id="proposal-description"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                required
-                rows={6}
+                rows={8}
                 placeholder="Describe the proposal, its rationale, and expected impact…"
-                className="w-full rounded-md border border-[var(--border)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)] resize-none"
+                className="input resize-none font-mono"
+                aria-describedby={fieldErrors.description ? "description-error" : undefined}
               />
+              {fieldErrors.description && (
+                <p id="description-error" className="text-xs text-red-600">{fieldErrors.description}</p>
+              )}
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-[var(--text-muted)] uppercase tracking-wide">Type</label>
+                <label htmlFor="proposal-type" className="text-xs font-medium text-[var(--text-muted)] uppercase tracking-wide">
+                  Type
+                </label>
                 <select
+                  id="proposal-type"
                   value={type}
                   onChange={(e) => setType(e.target.value)}
-                  className="w-full h-9 rounded-md border border-[var(--border)] px-3 text-sm text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+                  className="input"
                 >
                   <option value="BOTTOM_UP">Bottom-Up</option>
                   <option value="TOP_DOWN">Top-Down</option>
                 </select>
               </div>
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-[var(--text-muted)] uppercase tracking-wide">Category (optional)</label>
-                <input
+                <label htmlFor="proposal-category" className="text-xs font-medium text-[var(--text-muted)] uppercase tracking-wide">
+                  Category (optional)
+                </label>
+                <Input
+                  id="proposal-category"
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
                   placeholder="e.g. Policy, Budget…"
-                  className="w-full h-9 rounded-md border border-[var(--border)] px-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
                 />
               </div>
             </div>
 
+            {aiError && <p className="text-xs text-amber-600">{aiError}</p>}
             {error && <p className="text-xs text-red-600">{error}</p>}
 
             <div className="flex gap-3">

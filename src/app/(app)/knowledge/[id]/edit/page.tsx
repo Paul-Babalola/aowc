@@ -32,7 +32,7 @@ export default async function EditArticlePage({ params }: Params) {
   if (!item) notFound();
 
   return (
-    <div className="max-w-2xl space-y-5">
+    <div className="space-y-5">
       <div className="flex items-center gap-3">
         <Button asChild variant="ghost" size="sm">
           <Link href={`/knowledge/${id}`}><ArrowLeft className="h-4 w-4" /></Link>

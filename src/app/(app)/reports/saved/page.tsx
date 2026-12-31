@@ -5,6 +5,7 @@ import { getSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 
 export default async function SavedReportsPage() {
   const user = await getSession();
@@ -50,7 +51,7 @@ export default async function SavedReportsPage() {
           <table className="w-full text-sm">
             <thead>
               <tr style={{ backgroundColor: "var(--surface-bg)", borderBottom: "1px solid var(--border)" }}>
-                {["Name", "Type", "Shared", "Created"].map((h) => (
+                {["Name", "Type", "Schedule", "Created", ""].map((h) => (
                   <th key={h} className="text-left px-4 py-2 font-medium text-xs uppercase tracking-wide" style={{ color: "var(--text-muted)" }}>
                     {h}
                   </th>
@@ -58,18 +59,33 @@ export default async function SavedReportsPage() {
               </tr>
             </thead>
             <tbody style={{ backgroundColor: "var(--surface-card)" }}>
-              {configs.map((c) => (
+              {configs.map((c) => {
+                const cfg = c.configJson as Record<string, string>;
+                return (
                 <tr key={c.id} style={{ borderBottom: "1px solid var(--border)" }}>
-                  <td className="px-4 py-3 font-medium" style={{ color: "var(--text-primary)" }}>{c.name}</td>
-                  <td className="px-4 py-3" style={{ color: "var(--text-muted)" }}>
-                    {((c.configJson as Record<string, string>)?.type ?? "—")}
+                  <td className="px-4 py-3 font-medium" style={{ color: "var(--text-primary)" }}>
+                    <div className="flex items-center gap-2">
+                      {c.name}
+                      {c.isShared && <Badge variant="info" className="text-xs">Shared</Badge>}
+                    </div>
                   </td>
-                  <td className="px-4 py-3" style={{ color: "var(--text-muted)" }}>{c.isShared ? "Yes" : "No"}</td>
+                  <td className="px-4 py-3" style={{ color: "var(--text-muted)" }}>
+                    {(cfg?.type ?? "—").replace(/_/g, " ")}
+                  </td>
+                  <td className="px-4 py-3" style={{ color: "var(--text-muted)" }}>
+                    {cfg?.schedule ?? "NONE"}
+                  </td>
                   <td className="px-4 py-3" style={{ color: "var(--text-muted)" }}>
                     {new Date(c.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
                   </td>
+                  <td className="px-4 py-3">
+                    <Button asChild size="sm" variant="outline">
+                      <Link href={`/reports/saved/${c.id}`}>Run</Link>
+                    </Button>
+                  </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>

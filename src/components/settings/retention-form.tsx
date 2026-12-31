@@ -102,7 +102,7 @@ export function RetentionForm({ policies }: RetentionFormProps) {
           <select
             value={category}
             onChange={(e) => setCategory(e.target.value)}
-            className="w-full h-9 rounded-md border border-[var(--border)] px-3 text-sm text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+            className="w-full h-9 rounded-md border border-[var(--border)] px-3 text-sm text-[var(--text-primary)]"
           >
             {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
@@ -115,7 +115,7 @@ export function RetentionForm({ policies }: RetentionFormProps) {
             min={1}
             value={days}
             onChange={(e) => setDays(Number(e.target.value))}
-            className="w-full h-9 rounded-md border border-[var(--border)] px-3 text-sm text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+            className="w-full h-9 rounded-md border border-[var(--border)] px-3 text-sm text-[var(--text-primary)]"
           />
         </div>
 

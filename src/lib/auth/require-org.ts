@@ -24,10 +24,27 @@ export async function requireOrg(): Promise<OrgContext | NextResponse> {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const member = await prisma.organizationMember.findFirst({
-    where: { userId: session.userId, status: "ACTIVE" },
-    include: { role: true },
-  });
+  // fire-and-forget — update last activity without blocking the request
+  void prisma.session.update({
+    where: { token },
+    data: { lastActiveAt: new Date() },
+  }).catch(() => { /* non-critical */ });
+
+  const orgSlug = cookieStore.get("aowp_org")?.value;
+
+  const member = orgSlug
+    ? await prisma.organizationMember.findFirst({
+        where: {
+          userId: session.userId,
+          status: "ACTIVE",
+          organization: { slug: orgSlug },
+        },
+        include: { role: true },
+      })
+    : await prisma.organizationMember.findFirst({
+        where: { userId: session.userId, status: "ACTIVE" },
+        include: { role: true },
+      });
 
   if (!member) {
     return NextResponse.json({ error: "No organization membership" }, { status: 403 });

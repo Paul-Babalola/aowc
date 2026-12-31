@@ -3,6 +3,8 @@ import { z } from "zod";
 import { prisma } from "@/lib/db/client";
 import { requireOrg, isNextResponse } from "@/lib/auth/require-org";
 import { writeAudit } from "@/lib/db/audit";
+import { sendNotification } from "@/lib/db/notify";
+import { fireEventTriggers } from "@/lib/workflows/event-trigger";
 
 const createSchema = z.object({
   title: z.string().min(1).max(500),
@@ -30,7 +32,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     where: { projectId: id, parentId: null },
     orderBy: [{ position: "asc" }, { createdAt: "asc" }],
     include: {
-      ownerMember: { include: { user: { select: { name: true, avatarUrl: true } } } },
+      ownerMember: { include: { user: { select: { id: true, name: true, avatarUrl: true } } } },
       milestone: { select: { id: true, title: true } },
       _count: { select: { subtasks: true, comments: true } },
     },
@@ -69,7 +71,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       createdById: ctx.userId,
     },
     include: {
-      ownerMember: { include: { user: { select: { name: true, avatarUrl: true } } } },
+      ownerMember: { include: { user: { select: { id: true, name: true, avatarUrl: true } } } },
     },
   });
 
@@ -81,6 +83,28 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     resourceId: task.id,
     diff: { title, status, priority },
     projectId: id,
+  });
+
+  // Notify assigned owner (if someone else created the task)
+  if (task.ownerMember?.user.id) {
+    void sendNotification({
+      organizationId: ctx.organizationId,
+      recipientId: task.ownerMember.user.id,
+      senderId: ctx.userId,
+      type: "task.assigned",
+      title: "You were assigned a task",
+      body: title,
+      link: `/projects/${id}/tasks/${task.id}`,
+    });
+  }
+
+  void fireEventTriggers("task.created", {
+    organizationId: ctx.organizationId,
+    triggeredBy: ctx.userId,
+    taskId: task.id,
+    title: task.title,
+    status: task.status,
+    priority: task.priority,
   });
 
   return NextResponse.json(task, { status: 201 });

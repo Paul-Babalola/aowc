@@ -17,47 +17,53 @@ export default async function WorkflowsPage({
   const { tab = "definitions" } = await searchParams;
   const orgId = ctx.member.organizationId;
 
+  let subtitle = "Workflow definitions";
+  let instancesData: Awaited<ReturnType<typeof loadInstances>> | null = null;
+  let definitions: Awaited<ReturnType<typeof loadDefinitions>> | null = null;
+
   if (tab === "instances") {
-    const defIds = await prisma.workflowDefinition
-      .findMany({ where: { organizationId: orgId }, select: { id: true } })
-      .then((ds) => ds.map((d) => d.id));
+    instancesData = await loadInstances(orgId);
+    subtitle = "Monitor workflow runs";
+  } else {
+    definitions = await loadDefinitions(orgId);
+    subtitle = `${definitions.length} workflow definition${definitions.length !== 1 ? "s" : ""}`;
+  }
 
-    const instances = await prisma.workflowInstance.findMany({
-      where: { definitionId: { in: defIds } },
-      orderBy: { startedAt: "desc" },
-      take: 50,
-      include: {
-        definition: { select: { name: true } },
-        _count: { select: { exceptions: true } },
-      },
-    });
-
-    return (
-      <div className="p-6 max-w-6xl mx-auto">
-        <div className="flex items-center justify-between mb-6">
-          <h1 className="text-2xl font-bold text-[var(--text-primary)]">Workflows</h1>
+  return (
+    <div className="space-y-5">
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Workflows</h1>
+          <p className="page-subtitle">{subtitle}</p>
         </div>
+        {tab !== "instances" && (
+          <Button asChild>
+            <Link href="/workflows/new">New Workflow</Link>
+          </Button>
+        )}
+      </div>
 
-        <Tabs active="instances" />
+      <Tabs active={tab === "instances" ? "instances" : "definitions"} />
 
-        <div className="mt-6 bg-[var(--surface-card)] border border-[var(--border)] rounded-lg overflow-hidden">
-          <table className="w-full">
-            <thead className="bg-[var(--surface-bg)]">
+      {tab === "instances" && instancesData && (
+        <div className="card overflow-hidden">
+          <table className="data-table">
+            <thead>
               <tr>
                 {["Run", "Status", "Trigger", "Started", "Ended", "Issues"].map((h) => (
-                  <th key={h} className="text-left text-xs font-semibold text-[var(--text-muted)] py-3 px-4">{h}</th>
+                  <th key={h}>{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {instances.length === 0 ? (
+              {instancesData.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-sm text-[var(--text-muted)]">
+                  <td colSpan={6} style={{ textAlign: "center", color: "var(--text-muted)", padding: "48px 16px" }}>
                     No workflow runs yet. Publish a workflow and start a run.
                   </td>
                 </tr>
               ) : (
-                instances.map((inst) => (
+                instancesData.map((inst) => (
                   <InstanceRow
                     key={inst.id}
                     id={inst.id}
@@ -74,58 +80,65 @@ export default async function WorkflowsPage({
             </tbody>
           </table>
         </div>
-      </div>
-    );
-  }
+      )}
 
-  const definitions = await prisma.workflowDefinition.findMany({
-    where: { organizationId: orgId },
-    orderBy: { updatedAt: "desc" },
-    include: { _count: { select: { instances: true } } },
-  });
-
-  return (
-    <div className="p-6 max-w-6xl mx-auto">
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold text-[var(--text-primary)]">Workflows</h1>
-        <Button asChild style={{ backgroundColor: "var(--brand-primary)", color: "#fff" }}>
-          <Link href="/workflows/new">New Workflow</Link>
-        </Button>
-      </div>
-
-      <Tabs active="definitions" />
-
-      <div className="mt-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {definitions.length === 0 ? (
-          <div className="col-span-3 py-16 text-center">
-            <p className="text-[var(--text-muted)] mb-4">No workflows yet. Create your first.</p>
-            <Button asChild style={{ backgroundColor: "var(--brand-primary)", color: "#fff" }}>
-              <Link href="/workflows/new">New Workflow</Link>
-            </Button>
-          </div>
-        ) : (
-          definitions.map((def) => (
-            <WorkflowCard
-              key={def.id}
-              id={def.id}
-              name={def.name}
-              description={def.description}
-              status={def.status}
-              version={def.version}
-              instanceCount={def._count.instances}
-              publishedAt={def.publishedAt?.toISOString()}
-              updatedAt={def.updatedAt.toISOString()}
-            />
-          ))
-        )}
-      </div>
+      {tab !== "instances" && definitions && (
+        <div className="mt-2 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {definitions.length === 0 ? (
+            <div className="col-span-3 empty-state">
+              <p style={{ color: "var(--text-muted)", marginBottom: 12 }}>No workflows yet. Create your first.</p>
+              <Button asChild>
+                <Link href="/workflows/new">New Workflow</Link>
+              </Button>
+            </div>
+          ) : (
+            definitions.map((def) => (
+              <WorkflowCard
+                key={def.id}
+                id={def.id}
+                name={def.name}
+                description={def.description}
+                status={def.status}
+                version={def.version}
+                instanceCount={def._count.instances}
+                publishedAt={def.publishedAt?.toISOString()}
+                updatedAt={def.updatedAt.toISOString()}
+              />
+            ))
+          )}
+        </div>
+      )}
     </div>
   );
 }
 
+async function loadInstances(orgId: string) {
+  const defIds = await prisma.workflowDefinition
+    .findMany({ where: { organizationId: orgId }, select: { id: true } })
+    .then((ds) => ds.map((d) => d.id));
+
+  return prisma.workflowInstance.findMany({
+    where: { definitionId: { in: defIds } },
+    orderBy: { startedAt: "desc" },
+    take: 50,
+    include: {
+      definition: { select: { name: true } },
+      _count: { select: { exceptions: true } },
+    },
+  });
+}
+
+async function loadDefinitions(orgId: string) {
+  return prisma.workflowDefinition.findMany({
+    where: { organizationId: orgId },
+    orderBy: { updatedAt: "desc" },
+    include: { _count: { select: { instances: true } } },
+  });
+}
+
 function Tabs({ active }: { active: "definitions" | "instances" }) {
   return (
-    <nav className="flex gap-1 border-b border-[var(--border)]">
+    <nav className="tabs">
       {[
         { key: "definitions", label: "Definitions", href: "/workflows" },
         { key: "instances", label: "Runs", href: "/workflows?tab=instances" },
@@ -133,12 +146,7 @@ function Tabs({ active }: { active: "definitions" | "instances" }) {
         <Link
           key={t.key}
           href={t.href}
-          className={[
-            "px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors",
-            active === t.key
-              ? "border-[var(--brand-primary)] text-[var(--brand-primary)]"
-              : "border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]",
-          ].join(" ")}
+          className={["tab", active === t.key ? "active" : ""].join(" ")}
         >
           {t.label}
         </Link>

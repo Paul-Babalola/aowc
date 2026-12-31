@@ -1,12 +1,13 @@
 import React from "react";
 import Link from "next/link";
-import { Plus, Search } from "lucide-react";
+import { Plus } from "lucide-react";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/client";
 import { MemberCard } from "@/components/people/member-card";
+import { PeopleFilters } from "@/components/people/people-filters";
+import { PeopleTabNav } from "@/components/people/people-tab-nav";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 
 interface PageProps {
   searchParams: Promise<{ q?: string; departmentId?: string; roleId?: string }>;
@@ -29,20 +30,12 @@ export default async function PeoplePage({ searchParams }: PageProps) {
 
   const orgId = activeMember.organizationId;
 
-  const [members, departments, roles] = await Promise.all([
+  const [allOrgMembers, departments, roles, allMembers] = await Promise.all([
     prisma.organizationMember.findMany({
       where: {
         organizationId: orgId,
         ...(departmentId ? { departmentId } : {}),
         ...(roleId ? { roleId } : {}),
-        ...(q
-          ? {
-              OR: [
-                { user: { name: { contains: q, mode: "insensitive" } } },
-                { user: { email: { contains: q, mode: "insensitive" } } },
-              ],
-            }
-          : {}),
       },
       include: {
         user: { select: { id: true, name: true, email: true, avatarUrl: true } },
@@ -59,14 +52,54 @@ export default async function PeoplePage({ searchParams }: PageProps) {
       where: { organizationId: orgId },
       orderBy: { name: "asc" },
     }),
+    prisma.organizationMember.findMany({
+      where: { organizationId: orgId, status: "ACTIVE" },
+      select: { id: true, weeklyCapacityHours: true, user: { select: { name: true, email: true } } },
+    }),
   ]);
+
+  // Apply text search in-memory (avoids mode:"insensitive" on nullable relation fields with PG adapter)
+  const members = q
+    ? allOrgMembers.filter(
+        (m) =>
+          m.user.name?.toLowerCase().includes(q.toLowerCase()) ||
+          m.user.email.toLowerCase().includes(q.toLowerCase()),
+      )
+    : allOrgMembers;
+
+  // Workload aggregation
+  const allMemberIds = allMembers.map((m) => m.id);
+  const activeTasks = await prisma.task.findMany({
+    where: {
+      ownerMemberId: { in: allMemberIds },
+      project: { organizationId: orgId },
+      statusCategory: { notIn: ["COMPLETED", "CANCELLED"] },
+    },
+    select: { ownerMemberId: true, estimatedHours: true, dueDate: true },
+    take: 100,
+  });
+  const workloadMap = new Map<string, { taskCount: number; estimatedHours: number; overdueCount: number }>();
+  for (const t of activeTasks) {
+    if (!t.ownerMemberId) continue;
+    const e = workloadMap.get(t.ownerMemberId) ?? { taskCount: 0, estimatedHours: 0, overdueCount: 0 };
+    e.taskCount += 1;
+    e.estimatedHours += Number(t.estimatedHours ?? 0);
+    if (t.dueDate && new Date(t.dueDate) < new Date()) e.overdueCount += 1;
+    workloadMap.set(t.ownerMemberId, e);
+  }
+  const workloadRows = allMembers.map((m) => {
+    const cap = m.weeklyCapacityHours ?? 40;
+    const stats = workloadMap.get(m.id) ?? { taskCount: 0, estimatedHours: 0, overdueCount: 0 };
+    const pct = cap > 0 ? Math.round((stats.estimatedHours / cap) * 100) : 0;
+    return { id: m.id, name: m.user.name ?? m.user.email, taskCount: stats.taskCount, estimatedHours: stats.estimatedHours, utilizationPct: pct, isOverloaded: pct > 100 || stats.overdueCount > 2 };
+  }).sort((a, b) => b.utilizationPct - a.utilizationPct);
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between gap-4">
+      <div className="page-header">
         <div>
-          <h1 className="text-lg font-semibold text-[var(--text-primary)]">People</h1>
-          <p className="text-sm text-[var(--text-muted)]">{members.length} member{members.length !== 1 ? "s" : ""}</p>
+          <h1 className="page-title">People</h1>
+          <p className="page-subtitle">{members.length} member{members.length !== 1 ? "s" : ""}</p>
         </div>
         <Button asChild size="sm">
           <Link href="/people/invite">
@@ -76,46 +109,13 @@ export default async function PeoplePage({ searchParams }: PageProps) {
         </Button>
       </div>
 
-      <div className="flex items-center gap-3 flex-wrap">
-        <form method="GET" className="relative">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--text-muted)]" />
-          <input
-            name="q"
-            defaultValue={q}
-            placeholder="Search members…"
-            className="pl-8 pr-3 h-8 rounded-md border border-[var(--border)] text-sm bg-white text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)] w-52"
-          />
-          {departmentId && <input type="hidden" name="departmentId" value={departmentId} />}
-          {roleId && <input type="hidden" name="roleId" value={roleId} />}
-        </form>
+      <PeopleTabNav />
 
-        <div className="flex gap-1 flex-wrap">
-          <Link href={`/people${q ? `?q=${q}` : ""}`}>
-            <Badge variant={!departmentId ? "default" : "outline"} className="cursor-pointer hover:opacity-80">
-              All Departments
-            </Badge>
-          </Link>
-          {departments.map((d) => (
-            <Link key={d.id} href={`/people?departmentId=${d.id}${q ? `&q=${q}` : ""}`}>
-              <Badge variant={departmentId === d.id ? "default" : "outline"} className="cursor-pointer hover:opacity-80">
-                {d.name}
-              </Badge>
-            </Link>
-          ))}
-        </div>
-
-        {roles.length > 0 && (
-          <div className="flex gap-1 flex-wrap">
-            {roles.map((r) => (
-              <Link key={r.id} href={`/people?roleId=${r.id}${q ? `&q=${q}` : ""}${departmentId ? `&departmentId=${departmentId}` : ""}`}>
-                <Badge variant={roleId === r.id ? "info" : "muted"} className="cursor-pointer hover:opacity-80">
-                  {r.name}
-                </Badge>
-              </Link>
-            ))}
-          </div>
-        )}
-      </div>
+      <PeopleFilters
+        departments={departments}
+        roles={roles}
+        currentQ={q}
+      />
 
       {members.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-24 text-center">
@@ -142,6 +142,51 @@ export default async function PeoplePage({ searchParams }: PageProps) {
           ))}
         </div>
       )}
+
+      {/* Workload / Capacity */}
+      <div className="space-y-3">
+        <h2 className="text-sm font-semibold text-[var(--text-primary)]">Workload &amp; Capacity</h2>
+        <div className="overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface-card)]">
+        <div className="min-w-[520px] divide-y divide-[var(--border)]">
+          <div className="grid grid-cols-[1fr_80px_100px_120px_80px] gap-0 px-5 py-3 bg-[var(--surface-bg)]">
+            <span className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wide">Member</span>
+            <span className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wide text-right">Tasks</span>
+            <span className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wide text-right">Est. Hours</span>
+            <span className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wide px-2">Utilization</span>
+            <span className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wide text-center">Status</span>
+          </div>
+          {workloadRows.map((row) => (
+            <div key={row.id} className="grid grid-cols-[1fr_80px_100px_120px_80px] gap-0 px-5 py-3 items-center">
+              <span className="text-sm text-[var(--text-primary)] truncate">{row.name}</span>
+              <span className="text-sm text-[var(--text-muted)] text-right">{row.taskCount}</span>
+              <span className="text-sm text-[var(--text-muted)] text-right">{row.estimatedHours}h</span>
+              <div className="px-2">
+                <div className="flex items-center gap-2">
+                  <div className="flex-1 h-1.5 rounded-full bg-[var(--surface-bg)] overflow-hidden">
+                    <div
+                      style={{
+                        width: `${Math.min(row.utilizationPct, 100)}%`,
+                        background: row.utilizationPct > 100 ? "#dc2626" : row.utilizationPct > 80 ? "#d97706" : "#16a34a",
+                        height: "100%",
+                        borderRadius: 3,
+                      }}
+                    />
+                  </div>
+                  <span className="text-xs text-[var(--text-muted)] w-10 text-right">{row.utilizationPct}%</span>
+                </div>
+              </div>
+              <div className="flex justify-center">
+                {row.isOverloaded ? (
+                  <span className="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-red-50 text-red-600">Overloaded</span>
+                ) : (
+                  <span className="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-green-50 text-green-700">OK</span>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+        </div>
+      </div>
     </div>
   );
 }

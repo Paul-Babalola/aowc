@@ -32,7 +32,7 @@ export default function StartRunPage() {
   }
 
   return (
-    <div className="p-6 max-w-xl mx-auto">
+    <div>
       <h1 className="text-2xl font-bold text-[var(--text-primary)] mb-6">Start Run</h1>
       <form onSubmit={handleSubmit} className="space-y-4 bg-[var(--surface-card)] border border-[var(--border)] rounded-lg p-6">
         <div>

@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { useParams } from "next/navigation";
 import { Plus } from "lucide-react";
 import { ProjectHeader } from "@/components/projects/project-header";
-import { KanbanBoard } from "@/components/projects/kanban-board";
+import { KanbanBoard, DEFAULT_COLUMNS } from "@/components/projects/kanban-board";
 import { TaskForm } from "@/components/projects/task-form";
 import { Button } from "@/components/ui/button";
 import type { TaskRowData } from "@/components/projects/task-row";
@@ -17,23 +17,37 @@ interface Project {
   progress: number;
 }
 
+interface StatusColumn {
+  key: string;
+  label: string;
+}
+
 export default function ProjectBoardPage() {
   const { id } = useParams<{ id: string }>();
   const [project, setProject] = useState<Project | null>(null);
   const [tasks, setTasks] = useState<TaskRowData[]>([]);
+  const [columns, setColumns] = useState<StatusColumn[]>(DEFAULT_COLUMNS);
   const [showForm, setShowForm] = useState(false);
-  const [defaultStatus, setDefaultStatus] = useState("backlog");
+  const [defaultStatus, setDefaultStatus] = useState(DEFAULT_COLUMNS[0].key);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     async function load() {
       setLoading(true);
-      const [projRes, tasksRes] = await Promise.all([
+      const [projRes, tasksRes, statusRes] = await Promise.all([
         fetch(`/api/projects/${id}`),
         fetch(`/api/projects/${id}/tasks`),
+        fetch("/api/settings/task-statuses"),
       ]);
       if (projRes.ok) setProject(await projRes.json());
       if (tasksRes.ok) setTasks(await tasksRes.json());
+      if (statusRes.ok) {
+        const data = await statusRes.json();
+        if (Array.isArray(data.statuses) && data.statuses.length > 0) {
+          setColumns(data.statuses);
+          setDefaultStatus(data.statuses[0].key);
+        }
+      }
       setLoading(false);
     }
     load();
@@ -84,7 +98,7 @@ export default function ProjectBoardPage() {
       />
 
       <div className="flex justify-end">
-        <Button size="sm" onClick={() => { setDefaultStatus("backlog"); setShowForm(true); }}>
+        <Button size="sm" onClick={() => { setDefaultStatus(columns[0]?.key ?? "backlog"); setShowForm(true); }}>
           <Plus className="h-4 w-4 mr-1" />
           Add Task
         </Button>
@@ -93,6 +107,7 @@ export default function ProjectBoardPage() {
       <KanbanBoard
         tasks={tasks}
         projectId={id}
+        columns={columns}
         onTaskMove={handleTaskMove}
         onAddTask={handleAddTask}
       />

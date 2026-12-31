@@ -11,6 +11,8 @@ export async function GET(req: NextRequest) {
   const departmentId = searchParams.get("departmentId");
   const roleId = searchParams.get("roleId");
 
+  const limit = Math.min(parseInt(searchParams.get("limit") ?? "100"), 500);
+
   const members = await prisma.organizationMember.findMany({
     where: {
       organizationId: ctx.organizationId,
@@ -31,6 +33,7 @@ export async function GET(req: NextRequest) {
       department: { select: { id: true, name: true } },
     },
     orderBy: { joinedAt: "desc" },
+    take: limit,
   });
 
   return NextResponse.json(members);

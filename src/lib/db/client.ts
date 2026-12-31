@@ -13,8 +13,26 @@ function createPrismaClient() {
   });
 }
 
-const globalForPrisma = globalThis as unknown as { prisma: PrismaClient };
+const globalForPrisma = globalThis as unknown as {
+  prisma: PrismaClient;
+  prismaVersion: string;
+};
 
-export const prisma = globalForPrisma.prisma ?? createPrismaClient();
+// Bust the singleton when prisma generate produces a new client version.
+// The package.json version changes on each generate via the embedded schema hash.
+const generatedVersion =
+  (require("@prisma/client/package.json") as { version: string }).version +
+  "_" +
+  process.env.NODE_ENV;
 
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
+const isSameVersion = globalForPrisma.prismaVersion === generatedVersion;
+
+export const prisma =
+  isSameVersion && globalForPrisma.prisma
+    ? globalForPrisma.prisma
+    : createPrismaClient();
+
+if (process.env.NODE_ENV !== "production") {
+  globalForPrisma.prisma = prisma;
+  globalForPrisma.prismaVersion = generatedVersion;
+}

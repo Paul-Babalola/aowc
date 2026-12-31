@@ -2,11 +2,11 @@ import React from "react";
 import Link from "next/link";
 import { Plus, Search } from "lucide-react";
 import { redirect } from "next/navigation";
-import { getSession } from "@/lib/auth/session";
+import { getSessionWithMember } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/client";
 import { ProjectCard } from "@/components/projects/project-card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { ProjectStatus } from "@prisma/client";
 
 const STATUS_TABS = [
   { key: "all",       label: "All" },
@@ -16,29 +16,32 @@ const STATUS_TABS = [
   { key: "COMPLETED", label: "Completed" },
 ];
 
+const VALID_STATUSES = Object.values(ProjectStatus);
+
+function isValidProjectStatus(s: string): s is ProjectStatus {
+  return (VALID_STATUSES as string[]).includes(s);
+}
+
 interface PageProps {
   searchParams: Promise<{ status?: string; q?: string }>;
 }
 
 export default async function ProjectsPage({ searchParams }: PageProps) {
-  const user = await getSession();
-  if (!user) redirect("/login");
+  const ctx = await getSessionWithMember();
+  if (!ctx) redirect("/login");
 
   const sp = await searchParams;
-  const statusFilter = sp.status && sp.status !== "all" ? sp.status : undefined;
+  const rawStatus = sp.status && sp.status !== "all" ? sp.status : undefined;
+  const statusFilter = rawStatus && isValidProjectStatus(rawStatus) ? rawStatus : undefined;
   const q = sp.q ?? undefined;
   const activeTab = sp.status ?? "all";
 
-  const member = await prisma.organizationMember.findFirst({
-    where: { userId: user.id, status: "ACTIVE" },
-    select: { organizationId: true },
-  });
-  if (!member) return <div className="p-8 text-[var(--text-muted)]">No organization found.</div>;
+  const { organizationId } = ctx.member;
 
   const projects = await prisma.project.findMany({
     where: {
-      organizationId: member.organizationId,
-      ...(statusFilter ? { status: statusFilter as never } : {}),
+      organizationId,
+      ...(statusFilter ? { status: statusFilter } : {}),
       ...(q ? { name: { contains: q, mode: "insensitive" } } : {}),
     },
     orderBy: { updatedAt: "desc" },
@@ -49,11 +52,10 @@ export default async function ProjectsPage({ searchParams }: PageProps) {
 
   return (
     <div className="space-y-5">
-      {/* Header */}
-      <div className="flex items-center justify-between gap-4">
+      <div className="page-header">
         <div>
-          <h1 className="text-lg font-semibold text-[var(--text-primary)]">Projects</h1>
-          <p className="text-sm text-[var(--text-muted)]">{projects.length} project{projects.length !== 1 ? "s" : ""}</p>
+          <h1 className="page-title">Projects</h1>
+          <p className="page-subtitle">{projects.length} project{projects.length !== 1 ? "s" : ""}</p>
         </div>
         <Button asChild size="sm">
           <Link href="/projects/new">
@@ -71,23 +73,19 @@ export default async function ProjectsPage({ searchParams }: PageProps) {
             name="q"
             defaultValue={q}
             placeholder="Search projects…"
-            className="pl-8 pr-3 h-8 rounded-md border border-[var(--border)] text-sm bg-white text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)] w-52"
+            className="pl-8 pr-3 h-8 rounded-md border border-[var(--border)] text-sm bg-white text-[var(--text-primary)] w-52"
           />
           {statusFilter && <input type="hidden" name="status" value={statusFilter} />}
         </form>
 
-        <div className="flex gap-1">
+        <div className="tabs" style={{ marginBottom: 0, borderBottom: "none" }}>
           {STATUS_TABS.map((tab) => (
             <Link
               key={tab.key}
               href={`/projects?status=${tab.key}${q ? `&q=${q}` : ""}`}
+              className={`tab${activeTab === tab.key ? " active" : ""}`}
             >
-              <Badge
-                variant={activeTab === tab.key ? "default" : "outline"}
-                className="cursor-pointer hover:opacity-80 transition-opacity"
-              >
-                {tab.label}
-              </Badge>
+              {tab.label}
             </Link>
           ))}
         </div>

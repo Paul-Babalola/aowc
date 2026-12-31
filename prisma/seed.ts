@@ -273,21 +273,9 @@ async function main() {
     },
   });
 
-  // Pre-issued session for instant dashboard access
-  const sessionExpiry = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-  await prisma.session.deleteMany({ where: { userId: user.id } });
-  const session = await prisma.session.create({
-    data: {
-      userId: user.id,
-      token: "demo-session-token",
-      expiresAt: sessionExpiry,
-    },
-  });
-
   console.log("✅ Seed complete");
   console.log(`   User:    demo@aowp.dev  (OTP: 123456)`);
   console.log(`   Org:     Acme Corporation (slug: acme-corp)`);
-  console.log(`   Session: ${session.token}`);
 }
 
 main()

@@ -41,7 +41,7 @@ export default async function TeamDetailPage({ params }: PageProps) {
   if (!team) notFound();
 
   return (
-    <div className="space-y-5 max-w-3xl">
+    <div className="space-y-5">
       <div className="flex items-center gap-2">
         <Button asChild variant="ghost" size="sm">
           <Link href="/teams">
@@ -91,7 +91,7 @@ export default async function TeamDetailPage({ params }: PageProps) {
                     <Link href={`/people/${m.id}`} className="text-sm font-medium text-[var(--text-primary)] hover:text-[var(--brand-primary)] transition-colors">
                       {displayName}
                     </Link>
-                    <p className="text-xs text-[var(--text-muted)] truncate">{m.user.email}</p>
+                    <p className="text-xs text-[var(--text-muted)]">{m.user.email}</p>
                   </div>
                   <Badge variant="outline" className="shrink-0">{m.role.name}</Badge>
                 </li>

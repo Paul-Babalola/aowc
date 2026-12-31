@@ -42,7 +42,7 @@ export default async function MemberPage({ params }: PageProps) {
   if (!member) notFound();
 
   return (
-    <div className="space-y-5 max-w-2xl">
+    <div className="space-y-5">
       <div className="flex items-center gap-2">
         <Button asChild variant="ghost" size="sm">
           <Link href="/people">
@@ -67,6 +67,8 @@ export default async function MemberPage({ params }: PageProps) {
         team={member.team}
         roles={roles.map((r) => ({ id: r.id, name: r.name }))}
         departments={departments.map((d) => ({ id: d.id, name: d.name }))}
+        memberUserId={member.user.id}
+        currentUserId={user.id}
       />
     </div>
   );

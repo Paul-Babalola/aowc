@@ -2,12 +2,21 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Building2, Shield, Database } from "lucide-react";
+import { Building2, Shield, Database, Tags, MessageSquare, ScrollText, KeyRound, Download, Bell, Lock, Puzzle, CalendarClock } from "lucide-react";
 
 const NAV = [
-  { href: "/settings/organization", label: "Organization", icon: Building2 },
-  { href: "/settings/roles", label: "Roles", icon: Shield },
-  { href: "/settings/retention", label: "Retention", icon: Database },
+  { href: "/settings/organization",        label: "Organization",          icon: Building2    },
+  { href: "/settings/roles",               label: "Roles",                 icon: Shield       },
+  { href: "/settings/retention",           label: "Retention",             icon: Database     },
+  { href: "/settings/task-statuses",       label: "Task Statuses",         icon: Tags         },
+  { href: "/settings/slack",               label: "Slack",                 icon: MessageSquare},
+  { href: "/settings/sso",                 label: "SSO",                   icon: Lock         },
+  { href: "/settings/integrations",        label: "Integrations",          icon: Puzzle       },
+  { href: "/settings/access-requests",     label: "Access Requests",       icon: KeyRound     },
+  { href: "/settings/audit",               label: "Audit Log",             icon: ScrollText   },
+  { href: "/settings/export",              label: "Data Export",           icon: Download     },
+  { href: "/settings/notifications",       label: "Notification Prefs",    icon: Bell         },
+  { href: "/settings/work-calendars",      label: "Work Calendars",         icon: CalendarClock },
 ];
 
 export function SettingsNav() {

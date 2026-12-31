@@ -14,6 +14,7 @@ const updateSchema = z.object({
   startDate: z.string().datetime({ offset: true }).optional().nullable(),
   targetDate: z.string().datetime({ offset: true }).optional().nullable(),
   estimatedBudget: z.number().optional().nullable(),
+  isTemplate: z.boolean().optional(),
 });
 
 async function getProject(id: string, organizationId: string) {

@@ -1,11 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db/client";
 import { getOrgOrUnauthorized, isNextResponse } from "@/lib/workflows/get-org";
+import { requirePermission, PERMISSIONS } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/db/audit";
 
 export async function POST(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const ctx = await getOrgOrUnauthorized();
   if (isNextResponse(ctx)) return ctx;
+  const denied = requirePermission(ctx, PERMISSIONS.WORKFLOWS_PUBLISH);
+  if (denied) return denied;
 
   const { id } = await params;
 

@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db/client";
 import { Badge } from "@/components/ui/badge";
 import { StepList } from "@/components/workflows/step-list";
 import { InstanceActions } from "@/components/workflows/instance-actions";
+import { WorkflowInstanceDocuments } from "@/components/workflows/instance-documents";
 
 interface Step {
   id: string;
@@ -59,7 +60,7 @@ export default async function InstanceDetailPage({ params }: { params: Promise<{
   });
 
   return (
-    <div className="p-6 max-w-5xl mx-auto space-y-6">
+    <div className="space-y-6">
       <div className="flex items-start justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 text-sm text-[var(--text-muted)] mb-2">
@@ -125,7 +126,7 @@ export default async function InstanceDetailPage({ params }: { params: Promise<{
               <ol className="space-y-2">
                 {instance.stepHistory.map((h) => (
                   <li key={h.id} className="flex items-start gap-3 text-sm">
-                    <span className="text-xs text-[var(--text-muted)] whitespace-nowrap pt-0.5">
+                    <span className="text-xs text-[var(--text-muted)] pt-0.5">
                       {new Date(h.createdAt).toLocaleString("en-GB", {
                         day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
                       })}
@@ -137,6 +138,8 @@ export default async function InstanceDetailPage({ params }: { params: Promise<{
               </ol>
             )}
           </div>
+
+          <WorkflowInstanceDocuments instanceId={instanceId} currentUserId={ctx.user.id} />
         </div>
       </div>
     </div>

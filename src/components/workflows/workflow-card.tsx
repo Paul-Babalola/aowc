@@ -9,7 +9,7 @@ interface WorkflowCardProps {
   id: string;
   name: string;
   description?: string | null;
-  status: "DRAFT" | "ACTIVE" | "ARCHIVED";
+  status: "DRAFT" | "ACTIVE" | "ARCHIVED" | "PUBLISHED";
   version: number;
   instanceCount: number;
   publishedAt?: string | null;
@@ -19,12 +19,14 @@ interface WorkflowCardProps {
 const statusVariant: Record<string, "default" | "muted" | "outline"> = {
   DRAFT: "muted",
   ACTIVE: "default",
+  PUBLISHED: "default",
   ARCHIVED: "outline",
 };
 
 const statusLabel: Record<string, string> = {
   DRAFT: "Draft",
   ACTIVE: "Active",
+  PUBLISHED: "Published",
   ARCHIVED: "Archived",
 };
 

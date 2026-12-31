@@ -75,7 +75,7 @@ export function RoleForm() {
           onChange={(e) => setName(e.target.value)}
           required
           placeholder="e.g. Viewer"
-          className="w-full h-9 rounded-md border border-[var(--border)] px-3 text-sm text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+          className="w-full h-9 rounded-md border border-[var(--border)] px-3 text-sm text-[var(--text-primary)]"
         />
       </div>
 

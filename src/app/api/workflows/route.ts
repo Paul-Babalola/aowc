@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db/client";
 import { getOrgOrUnauthorized, isNextResponse } from "@/lib/workflows/get-org";
+import { requirePermission, PERMISSIONS } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/db/audit";
 
 const createSchema = z.object({
@@ -17,12 +18,15 @@ export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const status = searchParams.get("status") ?? undefined;
 
+  const limit = Math.min(parseInt(searchParams.get("limit") ?? "100"), 500);
+
   const definitions = await prisma.workflowDefinition.findMany({
     where: {
       organizationId: ctx.organizationId,
       ...(status ? { status: status as "DRAFT" | "ACTIVE" | "ARCHIVED" } : {}),
     },
     orderBy: { updatedAt: "desc" },
+    take: limit,
     select: {
       id: true,
       name: true,
@@ -43,6 +47,8 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const ctx = await getOrgOrUnauthorized();
   if (isNextResponse(ctx)) return ctx;
+  const denied = requirePermission(ctx, PERMISSIONS.WORKFLOWS_CREATE);
+  if (denied) return denied;
 
   const body = await req.json().catch(() => null);
   const parsed = createSchema.safeParse(body);

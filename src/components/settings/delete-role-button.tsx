@@ -6,6 +6,7 @@ import { Trash2 } from "lucide-react";
 
 interface DeleteRoleButtonProps {
   roleId: string;
+  roleName?: string;
 }
 
 export function DeleteRoleButton({ roleId }: DeleteRoleButtonProps) {

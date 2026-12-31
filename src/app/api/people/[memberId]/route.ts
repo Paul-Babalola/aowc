@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db/client";
 import { requireOrg, isNextResponse } from "@/lib/auth/require-org";
+import { requirePermission, PERMISSIONS } from "@/lib/auth/permissions";
 
 const patchSchema = z.object({
   positionTitle: z.string().optional().nullable(),
@@ -39,6 +40,8 @@ export async function PATCH(
 ) {
   const ctx = await requireOrg();
   if (isNextResponse(ctx)) return ctx;
+  const denied = requirePermission(ctx, PERMISSIONS.MEMBERS_REMOVE);
+  if (denied) return denied;
 
   const { memberId } = await params;
 

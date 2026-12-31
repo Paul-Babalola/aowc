@@ -1,34 +1,47 @@
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { redirect } from "next/navigation";
-import { getSession } from "@/lib/auth/session";
+import { getSessionWithMember } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/client";
 import { Button } from "@/components/ui/button";
 import { KnowledgeCard } from "@/components/knowledge/knowledge-card";
 import { KnowledgeSearch } from "@/components/knowledge/knowledge-search";
+import { KnowledgeClass } from "@prisma/client";
+
+const CLASS_TABS = [
+  { key: "all",       label: "All" },
+  { key: "OFFICIAL",  label: "Official" },
+  { key: "OBSERVED",  label: "Observed" },
+  { key: "SUGGESTED", label: "Suggested" },
+  { key: "OUTDATED",  label: "Outdated" },
+];
+
+const VALID_CLASSES = Object.values(KnowledgeClass);
+
+function isValidClass(s: string): s is KnowledgeClass {
+  return (VALID_CLASSES as string[]).includes(s);
+}
 
 interface PageProps {
   searchParams: Promise<{ q?: string; classification?: string }>;
 }
 
 export default async function KnowledgePage({ searchParams }: PageProps) {
-  const user = await getSession();
-  if (!user) redirect("/login");
+  const ctx = await getSessionWithMember();
+  if (!ctx) redirect("/login");
 
   const sp = await searchParams;
   const q = sp.q ?? undefined;
-  const classFilter = sp.classification && sp.classification !== "all" ? sp.classification : undefined;
+  const rawClass = sp.classification && sp.classification !== "all" ? sp.classification : undefined;
+  const classFilter = rawClass && isValidClass(rawClass) ? rawClass : undefined;
+  const activeTab = sp.classification ?? "all";
 
-  const member = await prisma.organizationMember.findFirst({
-    where: { userId: user.id, status: "ACTIVE" },
-    select: { organizationId: true },
-  });
-  if (!member) return <div className="p-8" style={{ color: "var(--text-muted)" }}>No organization found.</div>;
+  const { organizationId } = ctx.member;
 
   const items = await prisma.knowledgeItem.findMany({
     where: {
-      organizationId: member.organizationId,
-      ...(classFilter ? { classification: classFilter as never } : {}),
+      organizationId,
+      ...(classFilter ? { classification: classFilter } : {}),
       ...(q ? {
         OR: [
           { title: { contains: q, mode: "insensitive" } },
@@ -37,8 +50,10 @@ export default async function KnowledgePage({ searchParams }: PageProps) {
       } : {}),
     },
     orderBy: { updatedAt: "desc" },
+    take: 100,
   });
 
+  // Fetch authors in a single lookup keyed by id
   const authorIds = [...new Set(items.map((i) => i.createdById))];
   const authors = await prisma.user.findMany({
     where: { id: { in: authorIds } },
@@ -46,21 +61,12 @@ export default async function KnowledgePage({ searchParams }: PageProps) {
   });
   const authorMap = Object.fromEntries(authors.map((a) => [a.id, a.name]));
 
-  const CLASS_TABS = [
-    { key: "all", label: "All" },
-    { key: "OFFICIAL", label: "Official" },
-    { key: "OBSERVED", label: "Observed" },
-    { key: "SUGGESTED", label: "Suggested" },
-    { key: "OUTDATED", label: "Outdated" },
-  ];
-  const activeTab = sp.classification ?? "all";
-
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between gap-4">
+      <div className="page-header">
         <div>
-          <h1 className="text-lg font-semibold" style={{ color: "var(--text-primary)" }}>Knowledge Base</h1>
-          <p className="text-sm" style={{ color: "var(--text-muted)" }}>{items.length} article{items.length !== 1 ? "s" : ""}</p>
+          <h1 className="page-title">Knowledge Base</h1>
+          <p className="page-subtitle">{items.length} article{items.length !== 1 ? "s" : ""}</p>
         </div>
         <Button asChild size="sm">
           <Link href="/knowledge/new">
@@ -70,19 +76,14 @@ export default async function KnowledgePage({ searchParams }: PageProps) {
         </Button>
       </div>
 
-      <div className="flex flex-col sm:flex-row gap-3">
+      <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center">
         <KnowledgeSearch defaultValue={q ?? ""} classFilter={activeTab} />
-        <div className="flex gap-1 overflow-x-auto">
+        <div className="tabs" style={{ marginBottom: 0, borderBottom: "none" }}>
           {CLASS_TABS.map((tab) => (
             <Link
               key={tab.key}
               href={`/knowledge?classification=${tab.key}${q ? `&q=${q}` : ""}`}
-              className="shrink-0 px-3 py-1.5 rounded-full text-sm font-medium transition-colors"
-              style={
-                activeTab === tab.key
-                  ? { backgroundColor: "var(--brand-primary)", color: "#fff" }
-                  : { backgroundColor: "var(--surface-bg)", color: "var(--text-muted)" }
-              }
+              className={`tab${activeTab === tab.key ? " active" : ""}`}
             >
               {tab.label}
             </Link>

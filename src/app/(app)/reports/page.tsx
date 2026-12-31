@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { getSession } from "@/lib/auth/session";
+import { getSessionWithMember } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/client";
 import { StatTile } from "@/components/reports/stat-tile";
 import { ProgressBar } from "@/components/reports/progress-bar";
+import { ExportButton } from "@/components/reports/export-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { BookOpen } from "lucide-react";
@@ -20,16 +21,11 @@ function healthLabel(h: string) {
 }
 
 export default async function ReportsPage() {
-  const user = await getSession();
-  if (!user) redirect("/login");
+  const ctx = await getSessionWithMember();
+  if (!ctx) redirect("/login");
 
-  const member = await prisma.organizationMember.findFirst({
-    where: { userId: user.id, status: "ACTIVE" },
-    select: { organizationId: true },
-  });
-  if (!member) return <div className="p-8" style={{ color: "var(--text-muted)" }}>No organization found.</div>;
+  const { organizationId: orgId } = ctx.member;
 
-  const orgId = member.organizationId;
   const monthStart = new Date();
   monthStart.setDate(1);
   monthStart.setHours(0, 0, 0, 0);
@@ -88,17 +84,20 @@ export default async function ReportsPage() {
 
   return (
     <div className="space-y-8">
-      <div className="flex items-center justify-between">
+      <div className="page-header">
         <div>
-          <h1 className="text-lg font-semibold" style={{ color: "var(--text-primary)" }}>Reports</h1>
-          <p className="text-sm" style={{ color: "var(--text-muted)" }}>Organization analytics at a glance</p>
+          <h1 className="page-title">Reports</h1>
+          <p className="page-subtitle">Organization analytics at a glance</p>
         </div>
-        <Button asChild size="sm" variant="outline">
-          <Link href="/reports/saved">
-            <BookOpen className="h-4 w-4 mr-1" />
-            Saved Reports
-          </Link>
-        </Button>
+        <div className="flex items-center gap-2">
+          <ExportButton />
+          <Button asChild size="sm" variant="outline">
+            <Link href="/reports/saved">
+              <BookOpen className="h-4 w-4 mr-1" />
+              Saved Reports
+            </Link>
+          </Button>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">

@@ -51,7 +51,7 @@ export function ProposalReviewForm({ proposalId }: ProposalReviewFormProps) {
         onChange={(e) => setComment(e.target.value)}
         placeholder="Add a comment (optional)…"
         rows={3}
-        className="w-full rounded-md border border-[var(--border)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)] resize-none"
+        className="w-full rounded-md border border-[var(--border)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] resize-none"
       />
 
       {error && <p className="text-xs text-red-600">{error}</p>}

@@ -70,7 +70,7 @@ export default function NewTeamPage() {
   }
 
   return (
-    <div className="space-y-5 max-w-lg">
+    <div className="space-y-5">
       <div className="flex items-center gap-2">
         <Button asChild variant="ghost" size="sm">
           <Link href="/teams">
@@ -94,7 +94,7 @@ export default function NewTeamPage() {
             name="name"
             required
             placeholder="e.g. Backend Platform"
-            className="w-full h-9 rounded-md border border-[var(--border)] px-3 text-sm bg-white text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+            className="w-full h-9 rounded-md border border-[var(--border)] px-3 text-sm bg-white text-[var(--text-primary)]"
           />
         </div>
 
@@ -105,7 +105,7 @@ export default function NewTeamPage() {
           <select
             name="departmentId"
             required
-            className="w-full h-9 rounded-md border border-[var(--border)] px-3 text-sm bg-white text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+            className="w-full h-9 rounded-md border border-[var(--border)] px-3 text-sm bg-white text-[var(--text-primary)]"
           >
             <option value="">Select a department…</option>
             {departments.map((d) => (

@@ -1,11 +1,10 @@
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { redirect } from "next/navigation";
-import { getSession } from "@/lib/auth/session";
+import { getSessionWithMember } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/client";
 import { ProposalCard } from "@/components/proposals/proposal-card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { ProposalStatus } from "@prisma/client";
 
 const TABS = [
@@ -21,22 +20,18 @@ interface PageProps {
 }
 
 export default async function ProposalsPage({ searchParams }: PageProps) {
-  const user = await getSession();
-  if (!user) redirect("/login");
+  const ctx = await getSessionWithMember();
+  if (!ctx) redirect("/login");
 
   const sp = await searchParams;
   const activeTab = sp.status ?? "all";
   const statusFilter = activeTab !== "all" ? (activeTab as ProposalStatus) : undefined;
 
-  const member = await prisma.organizationMember.findFirst({
-    where: { userId: user.id, status: "ACTIVE" },
-    select: { organizationId: true },
-  });
-  if (!member) return <div className="p-8 text-[var(--text-muted)]">No organization found.</div>;
+  const { organizationId } = ctx.member;
 
   const proposals = await prisma.proposal.findMany({
     where: {
-      organizationId: member.organizationId,
+      organizationId,
       ...(statusFilter ? { status: statusFilter } : {}),
     },
     include: {
@@ -48,10 +43,10 @@ export default async function ProposalsPage({ searchParams }: PageProps) {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between gap-4">
+      <div className="page-header">
         <div>
-          <h1 className="text-lg font-semibold text-[var(--text-primary)]">Proposals</h1>
-          <p className="text-sm text-[var(--text-muted)]">{proposals.length} proposal{proposals.length !== 1 ? "s" : ""}</p>
+          <h1 className="page-title">Proposals</h1>
+          <p className="page-subtitle">{proposals.length} proposal{proposals.length !== 1 ? "s" : ""}</p>
         </div>
         <Button asChild size="sm">
           <Link href="/proposals/new">
@@ -61,12 +56,14 @@ export default async function ProposalsPage({ searchParams }: PageProps) {
         </Button>
       </div>
 
-      <div className="flex gap-1 flex-wrap">
+      <div className="tabs">
         {TABS.map((tab) => (
-          <Link key={tab.key} href={`/proposals?status=${tab.key}`}>
-            <Badge variant={activeTab === tab.key ? "default" : "outline"} className="cursor-pointer hover:opacity-80">
-              {tab.label}
-            </Badge>
+          <Link
+            key={tab.key}
+            href={`/proposals?status=${tab.key}`}
+            className={`tab${activeTab === tab.key ? " active" : ""}`}
+          >
+            {tab.label}
           </Link>
         ))}
       </div>

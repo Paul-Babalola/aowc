@@ -13,7 +13,7 @@ export default async function RolesSettingsPage() {
     where: { userId: user.id, status: "ACTIVE" },
     select: { organizationId: true },
   });
-  if (!member) return <div className="text-sm text-[var(--text-muted)]">No organization found.</div>;
+  if (!member) return <div className="text-sm" style={{ color: "var(--text-muted)" }}>No organization found.</div>;
 
   const roles = await prisma.orgRole.findMany({
     where: { organizationId: member.organizationId },
@@ -25,49 +25,48 @@ export default async function RolesSettingsPage() {
     <div className="space-y-5">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-sm font-semibold text-[var(--text-primary)]">Roles</h2>
-          <p className="text-xs text-[var(--text-muted)]">Manage custom roles and permissions</p>
+          <h2 className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>Roles</h2>
+          <p className="text-xs" style={{ color: "var(--text-muted)" }}>Manage custom roles and permissions</p>
         </div>
         <RoleForm />
       </div>
 
-      <div className="rounded-xl border border-[var(--border)] overflow-hidden">
-        <table className="w-full text-sm">
+      <div className="card overflow-hidden">
+        <table className="data-table">
           <thead>
-            <tr className="bg-[var(--surface-bg)] border-b border-[var(--border)]">
-              <th className="text-left px-4 py-2.5 text-xs font-medium text-[var(--text-muted)] uppercase tracking-wide">Role</th>
-              <th className="text-left px-4 py-2.5 text-xs font-medium text-[var(--text-muted)] uppercase tracking-wide">Permissions</th>
-              <th className="text-left px-4 py-2.5 text-xs font-medium text-[var(--text-muted)] uppercase tracking-wide">Members</th>
-              <th className="px-4 py-2.5" />
+            <tr>
+              <th>Role</th>
+              <th>Permissions</th>
+              <th>Members</th>
+              <th style={{ width: 48 }} />
             </tr>
           </thead>
           <tbody>
-            {roles.map((role, i) => (
-              <tr key={role.id} className={i > 0 ? "border-t border-[var(--border)]" : ""}>
-                <td className="px-4 py-3">
-                  <div className="flex items-center gap-2">
-                    <span className="font-medium text-[var(--text-primary)]">{role.name}</span>
-                    {role.isSystem && <Badge variant="muted" className="text-xs">System</Badge>}
+            {roles.map((role) => (
+              <tr key={role.id}>
+                <td>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <span style={{ fontWeight: 500, color: "var(--text-primary)" }}>{role.name}</span>
+                    {role.isSystem && <Badge variant="muted">System</Badge>}
                   </div>
                 </td>
-                <td className="px-4 py-3">
-                  <div className="flex flex-wrap gap-1">
+                <td>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
                     {((role.permissions as string[]) ?? []).slice(0, 4).map((p) => (
-                      <code key={p} className="text-xs bg-[var(--surface-bg)] border border-[var(--border)] px-1.5 py-0.5 rounded text-[var(--text-muted)]">
+                      <code key={p} style={{ fontSize: 11, background: "var(--surface-bg)", border: "1px solid var(--border)", padding: "2px 6px", borderRadius: 4, color: "var(--text-muted)" }}>
                         {p}
                       </code>
                     ))}
                     {((role.permissions as string[]) ?? []).length > 4 && (
-                      <span className="text-xs text-[var(--text-muted)]">+{(role.permissions as string[]).length - 4} more</span>
-                    )}
-                    {((role.permissions as string[]) ?? []).length === 0 && (
-                      <span className="text-xs text-[var(--text-muted)]">No permissions</span>
+                      <span style={{ fontSize: 11, color: "var(--text-muted)" }}>
+                        +{((role.permissions as string[]) ?? []).length - 4} more
+                      </span>
                     )}
                   </div>
                 </td>
-                <td className="px-4 py-3 text-[var(--text-muted)]">{role._count.members}</td>
-                <td className="px-4 py-3 text-right">
-                  {!role.isSystem && <DeleteRoleButton roleId={role.id} />}
+                <td className="muted">{role._count.members}</td>
+                <td>
+                  {!role.isSystem && <DeleteRoleButton roleId={role.id} roleName={role.name} />}
                 </td>
               </tr>
             ))}

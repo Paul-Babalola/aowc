@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { StepList } from "@/components/workflows/step-list";
 import { InstanceRow } from "@/components/workflows/instance-row";
+import { SchedulePanel } from "@/components/workflows/schedule-panel";
 
 interface Step {
   id: string;
@@ -48,7 +49,7 @@ export default async function WorkflowDetailPage({ params }: { params: Promise<{
   const steps = (definition.stepsJson as unknown as Step[] | null) ?? [];
 
   return (
-    <div className="p-6 max-w-5xl mx-auto space-y-6">
+    <div className="space-y-6">
       <div className="flex items-start justify-between gap-4">
         <div>
           <div className="flex items-center gap-3 mb-1">
@@ -84,9 +85,17 @@ export default async function WorkflowDetailPage({ params }: { params: Promise<{
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="md:col-span-1 bg-[var(--surface-card)] border border-[var(--border)] rounded-lg p-4">
-          <h2 className="font-semibold text-sm mb-4">Process Steps</h2>
-          <StepList steps={steps} />
+        <div className="md:col-span-1 space-y-4">
+          <div className="bg-[var(--surface-card)] border border-[var(--border)] rounded-lg p-4">
+            <h2 className="font-semibold text-sm mb-4">Process Steps</h2>
+            <StepList steps={steps} />
+          </div>
+          {definition.status !== "ARCHIVED" && (
+            <div className="bg-[var(--surface-card)] border border-[var(--border)] rounded-lg p-4">
+              <h2 className="font-semibold text-sm mb-4">Schedule</h2>
+              <SchedulePanel definitionId={id} />
+            </div>
+          )}
         </div>
         <div className="md:col-span-2 bg-[var(--surface-card)] border border-[var(--border)] rounded-lg p-4">
           <div className="flex items-center justify-between mb-4">

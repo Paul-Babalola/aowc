@@ -17,28 +17,45 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  otpTokens             OtpToken[]
-  sessions              Session[]
-  memberships           OrganizationMember[]
-  auditLogs             AuditLog[]
-  accessRequests        AccessRequest[]
-  contributions         TaskContributor[]
-  createdTasks          Task[]                 @relation("TaskCreator")
-  assignedWorkflowSteps WorkflowStepAssignment[]
-  submittedProposals    Proposal[]
-  proposalReviews       ProposalReview[]
-  sentNotifications     Notification[]         @relation("SentNotification")
-  receivedNotifications Notification[]         @relation("ReceivedNotification")
+  otpTokens               OtpToken[]
+  sessions                Session[]
+  memberships             OrganizationMember[]
+  auditLogs               AuditLog[]
+  accessRequests          AccessRequest[]
+  contributions           TaskContributor[]
+  createdTasks            Task[]                   @relation("TaskCreator")
+  assignedWorkflowSteps   WorkflowStepAssignment[]
+  submittedProposals      Proposal[]
+  proposalReviews         ProposalReview[]
+  raisedBlockers          Blocker[]                @relation("BlockerRaisedBy")
+  sentNotifications       Notification[]           @relation("SentNotification")
+  receivedNotifications   Notification[]           @relation("ReceivedNotification")
+  notificationPreferences NotificationPreference[]
+  timers                  Timer[]
+}
+
+model NotificationPreference {
+  id        String  @id @default(cuid())
+  userId    String
+  eventType String
+  inApp     Boolean @default(true)
+  email     Boolean @default(true)
+  slack     Boolean @default(false)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, eventType])
 }
 
 model OtpToken {
-  id        String    @id @default(cuid())
-  userId    String
-  token     String    @unique
-  expiresAt DateTime
-  usedAt    DateTime?
-  createdAt DateTime  @default(now())
-  ipAddress String?
+  id             String    @id @default(cuid())
+  userId         String
+  token          String    @unique
+  expiresAt      DateTime
+  usedAt         DateTime?
+  createdAt      DateTime  @default(now())
+  ipAddress      String?
+  failedAttempts Int       @default(0)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -69,8 +86,10 @@ model Organization {
   name      String
   slug      String    @unique
   logoUrl   String?
-  locale    String    @default("en")
-  status    OrgStatus @default(ACTIVE)
+  locale           String    @default("en")
+  slackWebhookUrl  String?
+  taskStatusConfig Json      @default("[]")
+  status           OrgStatus @default(ACTIVE)
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 
@@ -82,6 +101,7 @@ model Organization {
   workflows         WorkflowDefinition[]
   proposals         Proposal[]
   auditLogs         AuditLog[]
+  comments          Comment[]
   knowledgeItems    KnowledgeItem[]
   notifications     Notification[]
   accessRequests    AccessRequest[]
@@ -89,6 +109,10 @@ model Organization {
   initiatives       Initiative[]
   reportConfigs     ReportConfig[]
   retentionPolicies RetentionPolicy[]
+  ssoConfig         SSOConfig?
+  integrations      IntegrationConfig[]
+  workCalendars     WorkCalendar[]
+  expenses          ExpenseRequest[]
 }
 
 enum OrgStatus {
@@ -98,17 +122,18 @@ enum OrgStatus {
 }
 
 model OrganizationMember {
-  id             String       @id @default(cuid())
-  organizationId String
-  userId         String
-  roleId         String
-  departmentId   String?
-  teamId         String?
-  positionTitle  String?
-  managerId      String?
-  status         MemberStatus @default(ACTIVE)
-  joinedAt       DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
+  id                  String       @id @default(cuid())
+  organizationId      String
+  userId              String
+  roleId              String
+  departmentId        String?
+  teamId              String?
+  positionTitle       String?
+  managerId           String?
+  weeklyCapacityHours Int          @default(40)
+  status              MemberStatus @default(ACTIVE)
+  joinedAt            DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
 
   organization Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   user         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -125,6 +150,7 @@ model OrganizationMember {
   @@unique([organizationId, userId])
   @@index([organizationId])
   @@index([userId])
+  @@index([managerId])
 }
 
 enum MemberStatus {
@@ -226,6 +252,8 @@ model Objective {
   organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   initiatives  Initiative[]
   projects     ProjectObjective[]
+  keyResults   KeyResult[]
+  checkIns     OKRCheckIn[]
 }
 
 enum ObjectiveStatus {
@@ -278,6 +306,7 @@ model Project {
   approvedBudget  Decimal?
   currency        String        @default("USD")
   templateId      String?
+  isTemplate      Boolean       @default(false)
   createdById     String
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
@@ -293,6 +322,7 @@ model Project {
   changeRequests ProjectChangeRequest[]
   budgetEntries  BudgetEntry[]
   auditLogs      AuditLog[]
+  expenses       ExpenseRequest[]
 
   @@index([organizationId])
 }
@@ -415,7 +445,9 @@ model Task {
   dependedOnBy TaskDependency[]    @relation("DependedOnBy")
   blockers     Blocker[]
   timeEntries  TimeEntry[]
-  comments     Comment[]
+  timers             Timer[]
+  comments           Comment[]
+  assistanceRequests AssistanceRequest[]
 
   @@index([projectId])
   @@index([ownerMemberId])
@@ -475,7 +507,7 @@ model Blocker {
   description String?
   impact      String?
   status      BlockerStatus @default(OPEN)
-  raisedById  String
+  raisedById  String?
   ownerId     String?
   dueDate     DateTime?
   resolvedAt  DateTime?
@@ -483,9 +515,10 @@ model Blocker {
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
 
-  project Project? @relation(fields: [projectId], references: [id])
-  task    Task?    @relation(fields: [taskId],    references: [id])
-  history BlockerHistory[]
+  project   Project?  @relation(fields: [projectId], references: [id])
+  task      Task?     @relation(fields: [taskId],    references: [id])
+  raisedBy  User?     @relation("BlockerRaisedBy", fields: [raisedById], references: [id])
+  history   BlockerHistory[]
 }
 
 enum BlockerStatus {
@@ -591,13 +624,29 @@ model WorkflowDefinition {
 
   organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   instances    WorkflowInstance[]
+  triggers     WorkflowTrigger[]
+  schedules    WorkflowSchedule[]
 
   @@index([organizationId])
+}
+
+model WorkflowTrigger {
+  id           String             @id @default(cuid())
+  definitionId String
+  definition   WorkflowDefinition @relation(fields: [definitionId], references: [id], onDelete: Cascade)
+  eventType    String
+  conditions   Json               @default("[]")
+  isActive     Boolean            @default(true)
+  createdAt    DateTime           @default(now())
+
+  @@index([definitionId])
+  @@index([eventType])
 }
 
 enum WorkflowDefStatus {
   DRAFT
   ACTIVE
+  PUBLISHED
   ARCHIVED
 }
 
@@ -615,10 +664,13 @@ model WorkflowInstance {
   createdAt    DateTime           @default(now())
   updatedAt    DateTime           @updatedAt
 
-  definition  WorkflowDefinition          @relation(fields: [definitionId], references: [id])
-  assignments WorkflowInstanceAssignment[]
-  stepHistory WorkflowStepHistory[]
-  exceptions  WorkflowException[]
+  definition      WorkflowDefinition          @relation(fields: [definitionId], references: [id])
+  assignments     WorkflowInstanceAssignment[]
+  stepAssignments WorkflowStepAssignment[]
+  stepHistory     WorkflowStepHistory[]
+  exceptions      WorkflowException[]
+
+  @@index([definitionId])
 }
 
 enum WorkflowInstStatus {
@@ -659,7 +711,8 @@ model WorkflowStepAssignment {
   note        String?
   createdAt   DateTime             @default(now())
 
-  user User @relation(fields: [userId], references: [id])
+  user     User             @relation(fields: [userId],     references: [id])
+  instance WorkflowInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
 
   @@index([instanceId])
 }
@@ -733,10 +786,26 @@ model Proposal {
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
 
-  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  submittedBy  User             @relation(fields: [submittedById],  references: [id])
+  organization Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  submittedBy  User                @relation(fields: [submittedById],  references: [id])
   reviews      ProposalReview[]
   documents    ProposalDocument[]
+  delegations  ProposalDelegation[]
+
+  @@index([organizationId])
+  @@index([submittedById])
+}
+
+model ProposalDelegation {
+  id           String    @id @default(cuid())
+  proposalId   String
+  fromMemberId String
+  toMemberId   String
+  reason       String?
+  expiresAt    DateTime?
+  createdAt    DateTime  @default(now())
+
+  proposal Proposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
 }
 
 enum ProposalType {
@@ -829,27 +898,81 @@ enum KnowledgeSourceType {
 // ─── DOCUMENTS & COLLABORATION ────────────────────────────────────────────────
 
 model ProjectDocument {
-  id           String   @id @default(cuid())
-  projectId    String
-  name         String
-  url          String
-  mimeType     String?
-  version      Int      @default(1)
-  uploadedById String
-  uploadedAt   DateTime @default(now())
+  id             String            @id @default(cuid())
+  projectId      String
+  name           String
+  url            String
+  mimeType       String?
+  version        Int               @default(1)
+  uploadedById   String
+  uploadedAt     DateTime          @default(now())
+  approvalStatus DocApprovalStatus @default(PENDING)
+  approvedById   String?
+  approvedAt     DateTime?
+  reviewNote     String?
 
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project  Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  versions DocumentVersion[]
+}
+
+model DocumentVersion {
+  id           String   @id @default(cuid())
+  documentId   String
+  version      Int
+  url          String
+  name         String
+  uploadedById String
+  note         String?
+  createdAt    DateTime @default(now())
+
+  document ProjectDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@index([documentId])
+}
+
+enum DocApprovalStatus {
+  PENDING
+  IN_REVIEW
+  APPROVED
+  REJECTED
 }
 
 model Comment {
-  id        String   @id @default(cuid())
-  taskId    String?
-  authorId  String
-  body      String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id             String   @id @default(cuid())
+  taskId         String?
+  organizationId String?
+  authorId       String
+  body           String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
-  task Task? @relation(fields: [taskId], references: [id])
+  task         Task?         @relation(fields: [taskId],         references: [id])
+  organization Organization? @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId])
+}
+
+model AssistanceRequest {
+  id          String           @id @default(cuid())
+  taskId      String
+  requesterId String
+  helperId    String?
+  reason      String
+  status      AssistanceStatus @default(PENDING)
+  note        String?
+  resolvedAt  DateTime?
+  createdAt   DateTime         @default(now())
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId])
+}
+
+enum AssistanceStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  RESOLVED
 }
 
 // ─── NOTIFICATIONS ────────────────────────────────────────────────────────────
@@ -963,4 +1086,229 @@ model RetentionPolicy {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@unique([organizationId, dataCategory])
+}
+
+// ─── SCHEDULED WORKFLOWS ──────────────────────────────────────────────────────
+
+model WorkflowSchedule {
+  id           String             @id @default(cuid())
+  definitionId String
+  cronExpr     String
+  timezone     String             @default("UTC")
+  isActive     Boolean            @default(true)
+  lastRunAt    DateTime?
+  nextRunAt    DateTime?
+  createdById  String
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  definition WorkflowDefinition @relation(fields: [definitionId], references: [id], onDelete: Cascade)
+
+  @@index([nextRunAt, isActive])
+  @@index([definitionId])
+}
+
+// ─── TIMERS & TIMESHEETS ──────────────────────────────────────────────────────
+
+model Timer {
+  id        String    @id @default(cuid())
+  taskId    String
+  userId    String
+  startedAt DateTime  @default(now())
+  stoppedAt DateTime?
+  hours     Decimal?
+  note      String?
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([taskId])
+  @@index([userId])
+}
+
+model Timesheet {
+  id           String          @id @default(cuid())
+  userId       String
+  weekStart    DateTime
+  status       TimesheetStatus @default(DRAFT)
+  submittedAt  DateTime?
+  approvedById String?
+  approvedAt   DateTime?
+  rejectedAt   DateTime?
+  note         String?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  entries TimesheetEntry[]
+
+  @@unique([userId, weekStart])
+  @@index([userId])
+}
+
+enum TimesheetStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REJECTED
+}
+
+model TimesheetEntry {
+  id          String   @id @default(cuid())
+  timesheetId String
+  taskId      String?
+  projectId   String?
+  date        DateTime
+  hours       Decimal
+  description String?
+  createdAt   DateTime @default(now())
+
+  timesheet Timesheet @relation(fields: [timesheetId], references: [id], onDelete: Cascade)
+
+  @@index([timesheetId])
+}
+
+// ─── KEY RESULTS (OKR) ────────────────────────────────────────────────────────
+
+model KeyResult {
+  id           String   @id @default(cuid())
+  objectiveId  String
+  title        String
+  description  String?
+  targetValue  Decimal
+  currentValue Decimal  @default(0)
+  unit         String?
+  status       KRStatus @default(ON_TRACK)
+  ownerId      String?
+  dueDate      DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  objective Objective @relation(fields: [objectiveId], references: [id], onDelete: Cascade)
+
+  @@index([objectiveId])
+}
+
+enum KRStatus {
+  ON_TRACK
+  AT_RISK
+  BEHIND
+  ACHIEVED
+}
+
+// ─── SSO & INTEGRATIONS ───────────────────────────────────────────────────────
+
+model SSOConfig {
+  id             String   @id @default(cuid())
+  organizationId String   @unique
+  provider       String
+  clientId       String
+  clientSecret   String
+  tenantId       String?
+  domain         String?
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+}
+
+model IntegrationConfig {
+  id             String   @id @default(cuid())
+  organizationId String
+  provider       String
+  config         Json     @default("{}")
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, provider])
+  @@index([organizationId])
+}
+
+// ─── WORK CALENDARS & SLA ─────────────────────────────────────────────────────
+
+model WorkCalendar {
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String
+  timezone       String   @default("UTC")
+  workdayStart   String   @default("09:00")
+  workdayEnd     String   @default("17:00")
+  workDays       Int[]    @default([1, 2, 3, 4, 5])
+  isDefault      Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  holidays     PublicHoliday[]
+
+  @@index([organizationId])
+}
+
+model PublicHoliday {
+  id         String   @id @default(cuid())
+  calendarId String
+  name       String
+  date       DateTime
+
+  calendar WorkCalendar @relation(fields: [calendarId], references: [id], onDelete: Cascade)
+
+  @@index([calendarId])
+}
+
+// ─── OKR CHECK-INS ────────────────────────────────────────────────────────────
+
+model OKRCheckIn {
+  id          String   @id @default(cuid())
+  objectiveId String
+  quarter     Int
+  year        Int
+  summary     String?
+  confidence  Int?
+  createdById String
+  createdAt   DateTime @default(now())
+
+  objective Objective @relation(fields: [objectiveId], references: [id], onDelete: Cascade)
+
+  @@index([objectiveId])
+  @@unique([objectiveId, quarter, year])
+}
+
+// ─── EXPENSES & PROCUREMENT ───────────────────────────────────────────────────
+
+model ExpenseRequest {
+  id             String        @id @default(cuid())
+  organizationId String
+  projectId      String?
+  submittedById  String
+  title          String
+  amount         Decimal
+  currency       String        @default("USD")
+  category       String
+  description    String?
+  status         ExpenseStatus @default(DRAFT)
+  approvedById   String?
+  approvedAt     DateTime?
+  rejectedAt     DateTime?
+  rejectionNote  String?
+  receiptUrl     String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project?     @relation(fields: [projectId], references: [id])
+
+  @@index([organizationId])
+  @@index([projectId])
+  @@index([submittedById])
+}
+
+enum ExpenseStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REJECTED
+  PAID
 }

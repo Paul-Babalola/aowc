@@ -11,7 +11,7 @@ interface ProjectHeaderProps {
   status: string;
   health: string;
   progress: number;
-  activeTab?: "list" | "board" | "milestones";
+  activeTab?: "list" | "board" | "milestones" | "timeline" | "calendar" | "blockers" | "budget" | "changes" | "docs";
 }
 
 function healthVariant(h: string): "success" | "warning" | "danger" {
@@ -30,9 +30,16 @@ const TABS = [
   { key: "list",       label: "List" },
   { key: "board",      label: "Board" },
   { key: "milestones", label: "Milestones" },
+  { key: "timeline",   label: "Timeline" },
+  { key: "calendar",   label: "Calendar" },
+  { key: "blockers",   label: "Blockers" },
+  { key: "budget",     label: "Budget" },
+  { key: "changes",    label: "Changes" },
+  { key: "docs",       label: "Docs" },
 ] as const;
 
-export function ProjectHeader({ id, name, status: _status, health, progress, activeTab = "list" }: ProjectHeaderProps) {
+export function ProjectHeader({ id, name, status: _status, health, progress, activeTab }: ProjectHeaderProps) {
+  const resolvedTab = activeTab ?? "list";
   return (
     <div className="space-y-3">
       {/* Breadcrumb */}
@@ -76,7 +83,7 @@ export function ProjectHeader({ id, name, status: _status, health, progress, act
             href={`/projects/${id}/${key}`}
             className={[
               "px-4 py-2 text-sm font-medium transition-colors border-b-2 -mb-px",
-              activeTab === key
+              resolvedTab === key
                 ? "border-[var(--brand-primary)] text-[var(--brand-primary)]"
                 : "border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]",
             ].join(" ")}

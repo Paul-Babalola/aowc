@@ -1,0 +1,2 @@
+ALTER TABLE "Organization" ADD COLUMN IF NOT EXISTS "slackWebhookUrl" TEXT;
+ALTER TABLE "Organization" ADD COLUMN IF NOT EXISTS "taskStatusConfig" JSONB NOT NULL DEFAULT '[]';

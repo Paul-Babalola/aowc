@@ -39,7 +39,7 @@ export default async function KnowledgeArticlePage({ params }: Params) {
   ]);
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="space-y-6">
       <div className="flex items-center gap-3">
         <Button asChild variant="ghost" size="sm">
           <Link href="/knowledge"><ArrowLeft className="h-4 w-4" /></Link>
