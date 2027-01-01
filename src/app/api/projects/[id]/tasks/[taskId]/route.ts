@@ -5,6 +5,8 @@ import { requireOrg, isNextResponse } from "@/lib/auth/require-org";
 import { writeAudit } from "@/lib/db/audit";
 import { sendNotification } from "@/lib/db/notify";
 import { fireEventTriggers } from "@/lib/workflows/event-trigger";
+import { syncProjectProgress } from "@/lib/projects/progress";
+import { syncProjectHealth } from "@/lib/projects/health";
 
 export async function GET(_req: NextRequest, { params }: { params: Params }) {
   const ctx = await requireOrg();
@@ -81,6 +83,12 @@ export async function PATCH(req: NextRequest, { params }: { params: Params }) {
     diff: { before: task, after: data },
     projectId: id,
   });
+
+  // Recalculate project progress and health when a task completes or re-opens
+  const completedChanged = (!!data.completedAt) !== (!!task.completedAt);
+  if (completedChanged) {
+    void syncProjectProgress(id).then(() => syncProjectHealth(id, ctx.userId));
+  }
 
   // Fire task.completed event when completedAt is being set for the first time
   if (data.completedAt && !task.completedAt) {

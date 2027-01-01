@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Building2, Shield, Database, Tags, MessageSquare, ScrollText, KeyRound, Download, Bell, Lock, Puzzle, CalendarClock, ListChecks, EyeOff } from "lucide-react";
+import { Building2, Shield, Database, Tags, MessageSquare, ScrollText, KeyRound, Download, Bell, Lock, Puzzle, CalendarClock, ListChecks, EyeOff, HeartPulse, Clock4 } from "lucide-react";
 
 const NAV = [
   { href: "/settings/organization",        label: "Organization",          icon: Building2    },
@@ -12,7 +12,9 @@ const NAV = [
   { href: "/settings/slack",               label: "Slack",                 icon: MessageSquare},
   { href: "/settings/sso",                 label: "SSO",                   icon: Lock         },
   { href: "/settings/integrations",        label: "Integrations",          icon: Puzzle       },
-  { href: "/settings/approval-matrix",      label: "Approval Matrix",       icon: ListChecks   },
+  { href: "/settings/health-config",        label: "Health Config",         icon: HeartPulse   },
+  { href: "/settings/capacity",            label: "Capacity",              icon: Clock4       },
+  { href: "/settings/approval-matrix",     label: "Approval Matrix",       icon: ListChecks   },
   { href: "/settings/sensitive-records",   label: "Sensitive Records",     icon: EyeOff       },
   { href: "/settings/access-requests",     label: "Access Requests",       icon: KeyRound     },
   { href: "/settings/audit",               label: "Audit Log",             icon: ScrollText   },
