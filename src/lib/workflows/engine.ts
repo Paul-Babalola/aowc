@@ -22,13 +22,15 @@ export interface WorkflowStep {
   assigneeRole?: string;
   dependsOn?: string[];
   approvalRequired?: boolean;
-  slaHours?: number; // business hours until this step is overdue
+  slaHours?: number;
   // CONDITION fields
   conditionTrueBranch?: string;
   conditionFalseBranch?: string;
   // PARALLEL fields
   parallelBranches?: string[];
   joinAfter?: string;
+  joinRule?: "ALL" | "ANY" | "QUORUM";
+  quorumCount?: number;
 }
 
 interface InstanceState {
@@ -36,6 +38,13 @@ interface InstanceState {
   parallelActive?: string[];
   parallelCompleted?: string[];
   approvals?: Record<string, { approvedBy: string; at: string; note?: string }>;
+}
+
+// Retry delays in milliseconds: 1m, 5m, 30m, 4h, then dead-letter
+const RETRY_DELAYS_MS = [60_000, 300_000, 1_800_000, 14_400_000];
+
+export function nextRetryDelay(retryCount: number): number | null {
+  return retryCount < RETRY_DELAYS_MS.length ? RETRY_DELAYS_MS[retryCount] : null;
 }
 
 function findNextStep(steps: WorkflowStep[], currentStepId: string, note?: string): string | null {
@@ -52,6 +61,19 @@ function findNextStep(steps: WorkflowStep[], currentStepId: string, note?: strin
   return null;
 }
 
+function joinConditionMet(
+  step: WorkflowStep,
+  parallelActive: string[],
+  parallelCompleted: string[],
+): boolean {
+  const rule = step.joinRule ?? "ALL";
+  const total = parallelActive.length;
+  const done = parallelCompleted.length;
+  if (rule === "ANY") return done >= 1;
+  if (rule === "QUORUM") return done >= (step.quorumCount ?? Math.ceil(total / 2));
+  return done >= total; // ALL (default)
+}
+
 export async function advanceInstance(instanceId: string, actorId?: string, note?: string): Promise<void> {
   const instance = await prisma.workflowInstance.findUnique({
     where: { id: instanceId },
@@ -60,11 +82,17 @@ export async function advanceInstance(instanceId: string, actorId?: string, note
   if (!instance) return;
   if (instance.status === "COMPLETED" || instance.status === "CANCELLED" || instance.status === "FAILED") return;
 
-  const steps = (instance.definition.stepsJson as WorkflowStep[] | null) ?? [];
+  // Use the frozen definition snapshot when available to prevent mid-run edits from changing behavior
+  const steps = (
+    (instance.definitionSnapshot as WorkflowStep[] | null) ??
+    (instance.definition.stepsJson as WorkflowStep[] | null) ??
+    []
+  );
+
   if (steps.length === 0) {
     await prisma.workflowInstance.update({
       where: { id: instanceId },
-      data: { status: "COMPLETED", completedAt: new Date() },
+      data: { status: "COMPLETED", completedAt: new Date(), stepSlaDeadline: null },
     });
     return;
   }
@@ -72,17 +100,25 @@ export async function advanceInstance(instanceId: string, actorId?: string, note
   const state = (instance.stateJson as InstanceState | null) ?? {};
   const completedStepIds = new Set<string>(state.completedSteps ?? []);
 
-  // Handle PARALLEL: if currentStep is in parallelActive, check if all branches done
+  // Handle PARALLEL: if currentStep is in parallelActive, check join condition
   if (instance.currentStep && state.parallelActive?.length) {
     const remaining = state.parallelActive.filter((id) => !completedStepIds.has(id));
-    if (remaining.length > 0) {
-      // More parallel branches to complete — set to next uncompleted branch
+
+    // Find the PARALLEL step that owns these branches
+    const parallelStep = steps.find((s) => s.parallelBranches?.some((b) => state.parallelActive!.includes(b)));
+    const joinMet = parallelStep
+      ? joinConditionMet(parallelStep, state.parallelActive, state.parallelCompleted ?? [])
+      : remaining.length === 0;
+
+    if (!joinMet) {
+      // More branches needed — move to next uncompleted branch
       const nextBranch = remaining[0];
-      const branchStep = steps.find((s) => s.id === nextBranch);
+      const branchStep = nextBranch ? steps.find((s) => s.id === nextBranch) : undefined;
       if (branchStep) {
+        const slaDue = branchStep.slaHours ? computeSlaDeadline(branchStep.slaHours) : null;
         await prisma.workflowInstance.update({
           where: { id: instanceId },
-          data: { currentStep: nextBranch, status: "RUNNING" },
+          data: { currentStep: nextBranch, status: "RUNNING", stepSlaDeadline: slaDue },
         });
         await prisma.workflowStepHistory.create({
           data: { instanceId, stepId: nextBranch, action: "started", actorId: actorId ?? null, note: branchStep.name },
@@ -90,9 +126,8 @@ export async function advanceInstance(instanceId: string, actorId?: string, note
         return;
       }
     }
-    // All parallel branches done — find the PARALLEL step and go to its joinAfter or next
-    const parallelStepId = state.parallelActive[0];
-    const parallelStep = steps.find((s) => s.parallelBranches?.includes(parallelStepId));
+
+    // Join condition met — advance to joinAfter step or next sequential step
     const joinStepId = parallelStep?.joinAfter
       ? steps.find((s) => s.id === parallelStep.joinAfter)?.id
       : findNextStep(steps, parallelStep?.id ?? "", note);
@@ -100,7 +135,7 @@ export async function advanceInstance(instanceId: string, actorId?: string, note
     if (!joinStepId) {
       await prisma.workflowInstance.update({
         where: { id: instanceId },
-        data: { status: "COMPLETED", completedAt: new Date(), stateJson: { ...state, parallelActive: [] } },
+        data: { status: "COMPLETED", completedAt: new Date(), stateJson: { ...state, parallelActive: [] }, stepSlaDeadline: null },
       });
       await prisma.workflowStepHistory.create({
         data: { instanceId, stepId: "system", action: "completed", actorId: actorId ?? null },
@@ -109,9 +144,10 @@ export async function advanceInstance(instanceId: string, actorId?: string, note
     }
 
     const joinStep = steps.find((s) => s.id === joinStepId);
+    const slaDue = joinStep?.slaHours ? computeSlaDeadline(joinStep.slaHours) : null;
     await prisma.workflowInstance.update({
       where: { id: instanceId },
-      data: { currentStep: joinStepId, status: "RUNNING", stateJson: { ...state, parallelActive: [] } },
+      data: { currentStep: joinStepId, status: "RUNNING", stateJson: { ...state, parallelActive: [] }, stepSlaDeadline: slaDue },
     });
     if (joinStep) {
       await prisma.workflowStepHistory.create({
@@ -121,17 +157,16 @@ export async function advanceInstance(instanceId: string, actorId?: string, note
     return;
   }
 
-  // Find next step sequentially (or branched for CONDITION)
+  // Sequential (or branched for CONDITION)
   const prevStepId = instance.currentStep;
   const nextStepId = prevStepId
     ? findNextStep(steps, prevStepId, note)
     : steps.find((s) => !completedStepIds.has(s.id))?.id ?? null;
 
   if (!nextStepId) {
-    // All steps done
     await prisma.workflowInstance.update({
       where: { id: instanceId },
-      data: { status: "COMPLETED", completedAt: new Date() },
+      data: { status: "COMPLETED", completedAt: new Date(), stepSlaDeadline: null },
     });
     await prisma.workflowStepHistory.create({
       data: { instanceId, stepId: "system", action: "completed", actorId: actorId ?? null },
@@ -142,16 +177,18 @@ export async function advanceInstance(instanceId: string, actorId?: string, note
   const nextStep = steps.find((s) => s.id === nextStepId);
   if (!nextStep) return;
 
-  // If PARALLEL, activate all branches simultaneously
+  // PARALLEL: activate all branches simultaneously
   if (nextStep.type === "PARALLEL" && nextStep.parallelBranches?.length) {
     const firstBranchId = nextStep.parallelBranches[0];
-    const firstBranch = steps.find((s) => s.id === firstBranchId);
+    const firstBranch = firstBranchId ? steps.find((s) => s.id === firstBranchId) : undefined;
+    const slaDue = firstBranch?.slaHours ? computeSlaDeadline(firstBranch.slaHours) : null;
     await prisma.workflowInstance.update({
       where: { id: instanceId },
       data: {
         currentStep: firstBranchId ?? nextStepId,
         status: "RUNNING",
         stateJson: { ...state, parallelActive: nextStep.parallelBranches, parallelCompleted: [] },
+        stepSlaDeadline: slaDue,
       },
     });
     if (firstBranch) {
@@ -170,6 +207,7 @@ export async function advanceInstance(instanceId: string, actorId?: string, note
     data: {
       currentStep: nextStepId,
       status: needsApproval ? "WAITING_APPROVAL" : "RUNNING",
+      stepSlaDeadline: slaDueAt,
     },
   });
 
@@ -192,45 +230,62 @@ export async function completeCurrentStep(
   organizationId: string,
   note?: string,
 ): Promise<{ error?: string }> {
-  const instance = await prisma.workflowInstance.findUnique({
-    where: { id: instanceId },
-    include: { definition: true },
-  });
-  if (!instance) return { error: "Instance not found" };
-  if (!["RUNNING", "WAITING_APPROVAL"].includes(instance.status)) {
-    return { error: `Cannot complete a step on an instance with status ${instance.status}` };
+  let currentStepId: string | null = null;
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      // Row-level lock prevents concurrent completions of the same step
+      await tx.$queryRaw`SELECT id FROM "WorkflowInstance" WHERE id = ${instanceId} FOR UPDATE`;
+
+      const instance = await tx.workflowInstance.findUnique({
+        where: { id: instanceId },
+        include: { definition: true },
+      });
+      if (!instance) throw new Error("Instance not found");
+      if (!["RUNNING", "WAITING_APPROVAL"].includes(instance.status)) {
+        throw new Error(`Cannot complete a step on an instance with status ${instance.status}`);
+      }
+      if (!instance.currentStep) throw new Error("No active step");
+
+      currentStepId = instance.currentStep;
+
+      // Use snapshot if available
+      const steps = (
+        (instance.definitionSnapshot as WorkflowStep[] | null) ??
+        (instance.definition.stepsJson as WorkflowStep[] | null) ??
+        []
+      );
+      const currentStep = steps.find((s) => s.id === instance.currentStep);
+      const state = (instance.stateJson as InstanceState | null) ?? {};
+      const completedSteps = [...(state.completedSteps ?? []), instance.currentStep];
+
+      let updatedState: InstanceState = { ...state, completedSteps };
+
+      if (currentStep?.type === "APPROVAL") {
+        const approvals = state.approvals ?? {};
+        approvals[instance.currentStep] = { approvedBy: actorId, at: new Date().toISOString(), note };
+        updatedState = { ...updatedState, approvals };
+      }
+
+      if (state.parallelActive?.includes(instance.currentStep)) {
+        const parallelCompleted = [...(state.parallelCompleted ?? []), instance.currentStep];
+        updatedState = { ...updatedState, parallelCompleted };
+      }
+
+      await tx.workflowInstance.update({
+        where: { id: instanceId },
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        data: { stateJson: updatedState as any },
+      });
+
+      await tx.workflowStepHistory.create({
+        data: { instanceId, stepId: instance.currentStep, action: "completed", actorId, note },
+      });
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Unknown error";
+    return { error: msg };
   }
-  if (!instance.currentStep) return { error: "No active step" };
-
-  const steps = (instance.definition.stepsJson as WorkflowStep[] | null) ?? [];
-  const currentStep = steps.find((s) => s.id === instance.currentStep);
-  const state = (instance.stateJson as InstanceState | null) ?? {};
-  const completedSteps = [...(state.completedSteps ?? []), instance.currentStep];
-
-  let updatedState: InstanceState = { ...state, completedSteps };
-
-  // Track APPROVAL
-  if (currentStep?.type === "APPROVAL") {
-    const approvals = state.approvals ?? {};
-    approvals[instance.currentStep] = { approvedBy: actorId, at: new Date().toISOString(), note };
-    updatedState = { ...updatedState, approvals };
-  }
-
-  // Track PARALLEL branch completion
-  if (state.parallelActive?.includes(instance.currentStep)) {
-    const parallelCompleted = [...(state.parallelCompleted ?? []), instance.currentStep];
-    updatedState = { ...updatedState, parallelCompleted };
-  }
-
-  await prisma.workflowInstance.update({
-    where: { id: instanceId },
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    data: { stateJson: updatedState as any },
-  });
-
-  await prisma.workflowStepHistory.create({
-    data: { instanceId, stepId: instance.currentStep, action: "completed", actorId, note },
-  });
 
   await writeAudit({
     organizationId,
@@ -238,9 +293,31 @@ export async function completeCurrentStep(
     action: "workflow.step.completed",
     resourceType: "WorkflowInstance",
     resourceId: instanceId,
-    diff: { stepId: instance.currentStep },
+    diff: { stepId: currentStepId },
   });
 
   await advanceInstance(instanceId, actorId, note);
   return {};
+}
+
+/** Schedule a retry for a failed instance. Returns false if max retries exceeded (caller should mark FAILED). */
+export async function scheduleRetry(instanceId: string): Promise<boolean> {
+  const instance = await prisma.workflowInstance.findUnique({
+    where: { id: instanceId },
+    select: { retryCount: true },
+  });
+  if (!instance) return false;
+
+  const delayMs = nextRetryDelay(instance.retryCount);
+  if (delayMs === null) return false; // Exhausted
+
+  await prisma.workflowInstance.update({
+    where: { id: instanceId },
+    data: {
+      retryCount: { increment: 1 },
+      nextRetryAt: new Date(Date.now() + delayMs),
+      status: "RUNNING",
+    },
+  });
+  return true;
 }

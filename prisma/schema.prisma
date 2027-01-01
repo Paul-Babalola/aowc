@@ -113,6 +113,8 @@ model Organization {
   integrations      IntegrationConfig[]
   workCalendars     WorkCalendar[]
   expenses          ExpenseRequest[]
+  approvalMatrices  ApprovalMatrix[]
+  sensitiveRecords  SensitiveRecord[]
 }
 
 enum OrgStatus {
@@ -638,6 +640,7 @@ model WorkflowTrigger {
   conditions   Json               @default("[]")
   isActive     Boolean            @default(true)
   createdAt    DateTime           @default(now())
+  logs         WorkflowTriggerLog[]
 
   @@index([definitionId])
   @@index([eventType])
@@ -659,10 +662,15 @@ model WorkflowInstance {
   triggerType  TriggerType        @default(MANUAL)
   startedAt    DateTime           @default(now())
   completedAt  DateTime?
-  currentStep  String?
-  stateJson    Json               @default("{}")
-  createdAt    DateTime           @default(now())
-  updatedAt    DateTime           @updatedAt
+  currentStep         String?
+  stateJson           Json               @default("{}")
+  idempotencyKey      String?            @unique
+  definitionSnapshot  Json?              // snapshot of stepsJson at instance creation — prevents editing definition from affecting live runs
+  retryCount          Int                @default(0)
+  nextRetryAt         DateTime?
+  stepSlaDeadline     DateTime?          // queryable SLA cutoff for current step (set by engine on advance)
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
 
   definition      WorkflowDefinition          @relation(fields: [definitionId], references: [id])
   assignments     WorkflowInstanceAssignment[]
@@ -671,6 +679,8 @@ model WorkflowInstance {
   exceptions      WorkflowException[]
 
   @@index([definitionId])
+  @@index([nextRetryAt])
+  @@index([stepSlaDeadline])
 }
 
 enum WorkflowInstStatus {
@@ -779,6 +789,7 @@ model Proposal {
   description    String
   type           ProposalType   @default(BOTTOM_UP)
   category       String?
+  impactLevel    String?        // LOW | MEDIUM | HIGH | CRITICAL — used by ApprovalMatrix routing
   status         ProposalStatus @default(DRAFT)
   currentLevel   Int            @default(0)
   routeJson      Json           @default("[]")
@@ -1311,4 +1322,56 @@ enum ExpenseStatus {
   APPROVED
   REJECTED
   PAID
+}
+
+// ─── GOVERNANCE ───────────────────────────────────────────────────────────────
+
+model ApprovalMatrix {
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String
+  proposalType   String?  // BOTTOM_UP | TOP_DOWN | null = all types
+  category       String?  // matches Proposal.category; null = all categories
+  impactLevel    String?  // LOW | MEDIUM | HIGH | CRITICAL; null = all levels
+  levelsJson     Json     @default("[]") // ApprovalLevel[]: { level, memberId?, role?, type: "APPROVE"|"ACKNOWLEDGE"|"REVIEW", required: boolean }
+  isActive       Boolean  @default(true)
+  createdById    String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, isActive])
+}
+
+model SensitiveRecord {
+  id             String   @id @default(cuid())
+  organizationId String
+  resourceType   String   // "project" | "document" | "knowledge"
+  resourceId     String
+  classification String   // "HR" | "FINANCIAL" | "COMPLIANCE" | "CUSTOMER" | "RESTRICTED"
+  ownerId        String   // member ID of data owner who approves access requests
+  createdById    String
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, resourceType, resourceId])
+  @@index([organizationId])
+}
+
+model WorkflowTriggerLog {
+  id          String   @id @default(cuid())
+  triggerId   String
+  eventType   String
+  payloadHash String
+  matched     Boolean
+  skipReason  String?  // "duplicate" | "conditions_not_met" | "workflow_inactive" | "missed_schedule"
+  instanceId  String?
+  createdAt   DateTime @default(now())
+
+  trigger WorkflowTrigger @relation(fields: [triggerId], references: [id], onDelete: Cascade)
+
+  @@index([triggerId])
+  @@index([createdAt])
 }

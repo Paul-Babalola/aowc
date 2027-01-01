@@ -4,6 +4,7 @@ import { requireOrg, isNextResponse } from "@/lib/auth/require-org";
 import { requirePermission, PERMISSIONS } from "@/lib/auth/permissions";
 import { prisma } from "@/lib/db/client";
 import { writeAudit } from "@/lib/db/audit";
+import { checkSensitiveAccess } from "@/lib/auth/access-grants";
 
 interface Params { params: Promise<{ id: string }> }
 
@@ -25,6 +26,9 @@ export async function GET(_req: NextRequest, { params }: Params) {
     where: { id, organizationId: ctx.organizationId },
   });
   if (!item) return NextResponse.json({ error: "Not found" }, { status: 404 });
+
+  const allowed = await checkSensitiveAccess(ctx.organizationId, ctx.userId, "knowledge", id);
+  if (!allowed) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   return NextResponse.json(item);
 }

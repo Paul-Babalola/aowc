@@ -44,14 +44,20 @@ export async function processDueWorkflowSchedules(): Promise<{ triggered: number
       // Wrap instance creation and schedule advancement in a transaction so a
       // partial failure cannot leave nextRunAt un-advanced (which would cause
       // duplicate instances on the next cron tick).
+      // Idempotency key: one instance per schedule per 1-minute window
+      const windowKey = `sched-${schedule.id}-${now.toISOString().slice(0, 16)}`;
+
       await prisma.$transaction([
         prisma.workflowInstance.create({
           data: {
             definitionId: schedule.definitionId,
+            idempotencyKey: windowKey,
             triggeredBy: schedule.createdById,
             status: "RUNNING",
             triggerType: "SCHEDULED",
             currentStep: firstStepId,
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            definitionSnapshot: schedule.definition.stepsJson as any,
             stateJson: { triggeredBySchedule: schedule.id, cronExpr: schedule.cronExpr },
           },
         }),
@@ -63,6 +69,11 @@ export async function processDueWorkflowSchedules(): Promise<{ triggered: number
 
       triggered++;
     } catch (err) {
+      const msg = String(err);
+      if (msg.includes("Unique constraint") && msg.includes("idempotencyKey")) {
+        // Already triggered in this window — not an error
+        continue;
+      }
       errors++;
       console.error("[workflow-scheduler] failed to trigger schedule:", schedule.id, err);
     }

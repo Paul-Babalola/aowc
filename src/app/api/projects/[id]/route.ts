@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db/client";
 import { requireOrg, isNextResponse } from "@/lib/auth/require-org";
 import { writeAudit } from "@/lib/db/audit";
 import { fireEventTriggers } from "@/lib/workflows/event-trigger";
+import { checkSensitiveAccess } from "@/lib/auth/access-grants";
 
 const updateSchema = z.object({
   name: z.string().min(1).max(200).optional(),
@@ -42,6 +43,9 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const { id } = await params;
   const project = await getProject(id, ctx.organizationId);
   if (!project) return NextResponse.json({ error: "Not found" }, { status: 404 });
+
+  const allowed = await checkSensitiveAccess(ctx.organizationId, ctx.userId, "project", id);
+  if (!allowed) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   return NextResponse.json(project);
 }
