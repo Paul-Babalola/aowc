@@ -1,9 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { requireOrg, isNextResponse } from "@/lib/auth/require-org";
 import { requirePermission, PERMISSIONS } from "@/lib/auth/permissions";
 import { prisma } from "@/lib/db/client";
 import { writeAudit } from "@/lib/db/audit";
 import { buildReportPdf, type PdfRow } from "@/lib/pdf/generator";
+import { runOrgExport } from "@/lib/export/org-export";
+
+const createJobSchema = z.object({
+  format: z.enum(["json", "csv"]).default("json"),
+  categories: z.array(z.string()).default(["all"]),
+});
 
 type Category = "all" | "projects" | "tasks" | "members" | "workflows" | "proposals" | "audit" | "templates";
 
@@ -159,4 +166,45 @@ export async function GET(req: NextRequest) {
   }
 
   return NextResponse.json({ error: "Invalid format. Use: json, csv, pdf" }, { status: 400 });
+}
+
+/** Async export — creates an ExportJob and runs it in the background. Returns 202 + jobId. */
+export async function POST(req: NextRequest) {
+  const ctx = await requireOrg();
+  if (isNextResponse(ctx)) return ctx;
+  const denied = requirePermission(ctx, PERMISSIONS.ROLES_MANAGE);
+  if (denied) return denied;
+
+  const body = await req.json().catch(() => ({}));
+  const parsed = createJobSchema.safeParse(body);
+  if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
+
+  const job = await prisma.exportJob.create({
+    data: {
+      organizationId: ctx.organizationId,
+      requestedById: ctx.userId,
+      format: parsed.data.format,
+      categories: parsed.data.categories,
+      status: "PENDING",
+    },
+  });
+
+  void writeAudit({
+    organizationId: ctx.organizationId,
+    actorId: ctx.userId,
+    action: "org.export.requested",
+    resourceType: "ExportJob",
+    resourceId: job.id,
+    diff: { format: job.format, categories: job.categories },
+  });
+
+  // Run export asynchronously (fire-and-forget; status polled via GET /export/[jobId])
+  void runOrgExport(job.id).catch(async (err) => {
+    await prisma.exportJob.update({
+      where: { id: job.id },
+      data: { status: "FAILED", errorMessage: String(err) },
+    });
+  });
+
+  return NextResponse.json({ jobId: job.id }, { status: 202 });
 }

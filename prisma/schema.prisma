@@ -118,6 +118,8 @@ model Organization {
   sensitiveRecords  SensitiveRecord[]
   healthConfig      OrgHealthConfig?
   capacityConfigs   CapacityConfig[]
+  exportJobs        ExportJob[]
+  disposalJobs      DisposalJob[]
 }
 
 enum OrgStatus {
@@ -887,22 +889,33 @@ model ProposalDocument {
 // ─── KNOWLEDGE ────────────────────────────────────────────────────────────────
 
 model KnowledgeItem {
-  id             String              @id @default(cuid())
-  organizationId String
-  title          String
-  content        String
-  classification KnowledgeClass      @default(OBSERVED)
-  sourceType     KnowledgeSourceType
-  sourceRef      String?
-  tags           String[]
-  createdById    String
-  approvedById   String?
-  effectiveDate  DateTime?
-  expiresAt      DateTime?
-  createdAt      DateTime            @default(now())
-  updatedAt      DateTime            @updatedAt
+  id               String              @id @default(cuid())
+  organizationId   String
+  title            String
+  content          String              @default("")
+  classification   KnowledgeClass      @default(OBSERVED)
+  sourceType       KnowledgeSourceType
+  sourceRef        String?
+  tags             String[]
+  createdById      String
+  approvedById     String?
+  lastReviewedById String?
+  lastReviewedAt   DateTime?
+  fileUrl          String?
+  fileKey          String?
+  mimeType         String?
+  extractedText    String?
+  indexedAt        DateTime?
+  version          Int                 @default(1)
+  effectiveDate    DateTime?
+  expiresAt        DateTime?
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  versions     KnowledgeVersion[]
+
+  @@index([organizationId])
 }
 
 enum KnowledgeClass {
@@ -1441,4 +1454,74 @@ model CapacityConfig {
 
   @@index([memberId, effectiveFrom])
   @@index([organizationId])
+}
+
+// ─── R3: KNOWLEDGE AND DATA LIFECYCLE ────────────────────────────────────────
+
+model KnowledgeVersion {
+  id              String   @id @default(cuid())
+  knowledgeItemId String
+  version         Int
+  fileUrl         String?
+  content         String
+  changedById     String
+  createdAt       DateTime @default(now())
+
+  knowledgeItem KnowledgeItem @relation(fields: [knowledgeItemId], references: [id], onDelete: Cascade)
+
+  @@index([knowledgeItemId])
+}
+
+enum ExportJobStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+model ExportJob {
+  id             String          @id @default(cuid())
+  organizationId String
+  requestedById  String
+  status         ExportJobStatus @default(PENDING)
+  categories     String[]
+  format         String          @default("json")
+  fileUrl        String?
+  fileKey        String?
+  expiresAt      DateTime?
+  errorMessage   String?
+  createdAt      DateTime        @default(now())
+  completedAt    DateTime?
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+}
+
+enum DisposalJobStatus {
+  SCHEDULED
+  RUNNING
+  COMPLETED
+  FAILED
+  ON_HOLD
+}
+
+model DisposalJob {
+  id                String            @id @default(cuid())
+  organizationId    String
+  dataCategory      String
+  retentionPolicyId String
+  status            DisposalJobStatus @default(SCHEDULED)
+  scheduledFor      DateTime
+  recordCount       Int?
+  disposedCount     Int?
+  reportUrl         String?
+  errorMessage      String?
+  createdAt         DateTime          @default(now())
+  completedAt       DateTime?
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([scheduledFor])
 }

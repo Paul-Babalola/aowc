@@ -4,6 +4,7 @@ import { requireOrg, isNextResponse } from "@/lib/auth/require-org";
 import { requirePermission, PERMISSIONS } from "@/lib/auth/permissions";
 import { prisma } from "@/lib/db/client";
 import { writeAudit } from "@/lib/db/audit";
+import { hasActiveGrant } from "@/lib/auth/access-grants";
 
 const createSchema = z.object({
   title: z.string().min(1).max(500),
@@ -33,6 +34,7 @@ export async function GET(req: NextRequest) {
         OR: [
           { title: { contains: q, mode: "insensitive" } },
           { tags: { has: q } },
+          { extractedText: { contains: q, mode: "insensitive" } },
         ],
       } : {}),
     },
@@ -40,7 +42,22 @@ export async function GET(req: NextRequest) {
     take: limit,
   });
 
-  return NextResponse.json(items);
+  // Filter out sensitive items the caller doesn't have an active grant for
+  const sensitiveRecords = await prisma.sensitiveRecord.findMany({
+    where: { organizationId: ctx.organizationId, resourceType: "knowledge" },
+    select: { resourceId: true },
+  });
+  const sensitiveIds = new Set(sensitiveRecords.map((r) => r.resourceId));
+
+  const accessible = await Promise.all(
+    items.map(async (item) => {
+      if (!sensitiveIds.has(item.id)) return item;
+      const granted = await hasActiveGrant(ctx.userId, "knowledge", item.id);
+      return granted ? item : null;
+    }),
+  );
+
+  return NextResponse.json(accessible.filter(Boolean));
 }
 
 export async function POST(req: NextRequest) {
