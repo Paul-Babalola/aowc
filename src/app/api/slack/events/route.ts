@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifySlackSignature } from "@/lib/slack/verify";
+import { handleSlackEvent } from "@/lib/slack/events";
 
 export async function POST(req: NextRequest) {
   const signingSecret = process.env.SLACK_SIGNING_SECRET;
@@ -28,6 +29,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
   }
 
-  // Future event handlers go here
+  // Fire-and-forget — respond immediately to Slack's 3-second timeout
+  void handleSlackEvent(body as unknown as Parameters<typeof handleSlackEvent>[0]);
   return NextResponse.json({ ok: true });
 }

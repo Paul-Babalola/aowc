@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db/client";
 import { requireOrg, isNextResponse } from "@/lib/auth/require-org";
 import { writeAudit } from "@/lib/db/audit";
 import { sendNotification } from "@/lib/db/notify";
+import { fireEventTriggers } from "@/lib/workflows/event-trigger";
 
 export async function GET(_req: NextRequest, { params }: { params: Params }) {
   const ctx = await requireOrg();
@@ -80,6 +81,16 @@ export async function PATCH(req: NextRequest, { params }: { params: Params }) {
     diff: { before: task, after: data },
     projectId: id,
   });
+
+  // Fire task.completed event when completedAt is being set for the first time
+  if (data.completedAt && !task.completedAt) {
+    void fireEventTriggers("task.completed", {
+      organizationId: ctx.organizationId,
+      triggeredBy: ctx.userId,
+      taskId,
+      projectId: id,
+    });
+  }
 
   // Notify new owner when task is reassigned
   if (data.ownerMemberId && data.ownerMemberId !== task.ownerMemberId && updated.ownerMember?.user.id) {

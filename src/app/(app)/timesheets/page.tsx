@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getSessionWithMember } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/client";
 import { TimesheetRow } from "@/components/timesheets/timesheet-row";
+import { TimesheetsBulkApprove } from "@/components/timesheets/bulk-approve";
 
 export default async function TimesheetsPage() {
   const session = await getSessionWithMember();
@@ -12,12 +13,35 @@ export default async function TimesheetsPage() {
 
   const timesheets = await prisma.timesheet.findMany({
     where: isAdmin ? {} : { userId },
-    include: {
-      entries: { select: { hours: true } },
-    },
+    include: { entries: { select: { hours: true } } },
     orderBy: { weekStart: "desc" },
     take: 50,
   });
+
+  const userIds = [...new Set(timesheets.map((ts) => ts.userId))];
+  const users = isAdmin && userIds.length > 0
+    ? await prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, name: true } })
+    : [];
+  const userMap = Object.fromEntries(users.map((u) => [u.id, u.name]));
+
+  const rows = timesheets.map((ts) => ({
+    id: ts.id,
+    weekStart: ts.weekStart.toISOString(),
+    status: ts.status,
+    totalHours: ts.entries.reduce((sum: number, e: { hours: { toNumber(): number } }) => sum + e.hours.toNumber(), 0),
+    memberName: isAdmin ? (userMap[ts.userId] ?? null) : null,
+  }));
+
+  if (isAdmin) {
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center justify-between">
+          <h1 className="text-2xl font-bold text-[var(--text-primary)]">Timesheets</h1>
+        </div>
+        <TimesheetsBulkApprove timesheets={rows} />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -40,14 +64,14 @@ export default async function TimesheetsPage() {
               </tr>
             </thead>
             <tbody>
-              {timesheets.map((ts) => (
+              {rows.map((ts) => (
                 <TimesheetRow
                   key={ts.id}
                   id={ts.id}
-                  memberName={null}
-                  weekStart={ts.weekStart.toISOString()}
+                  memberName={ts.memberName}
+                  weekStart={ts.weekStart}
                   status={ts.status}
-                  totalHours={ts.entries.reduce((sum: number, e: { hours: { toNumber(): number } }) => sum + e.hours.toNumber(), 0)}
+                  totalHours={ts.totalHours}
                 />
               ))}
             </tbody>

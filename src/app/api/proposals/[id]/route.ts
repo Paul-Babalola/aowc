@@ -4,6 +4,7 @@ import { requireOrg, isNextResponse } from "@/lib/auth/require-org";
 import { PERMISSIONS, hasPermission } from "@/lib/auth/permissions";
 import { prisma } from "@/lib/db/client";
 import { writeAudit } from "@/lib/db/audit";
+import { fireEventTriggers } from "@/lib/workflows/event-trigger";
 
 const patchSchema = z.object({
   status: z.enum(["DRAFT", "SUBMITTED", "IN_REVIEW", "CLARIFICATION_NEEDED", "APPROVED", "REJECTED", "WITHDRAWN", "IMPLEMENTED"]).optional(),
@@ -85,6 +86,14 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const updated = await prisma.proposal.update({ where: { id }, data: parsed.data });
 
   await writeAudit({ organizationId: ctx.organizationId, actorId: ctx.userId, action: "proposal.updated", resourceType: "Proposal", resourceId: id, diff: parsed.data });
+
+  if (parsed.data.status === "APPROVED" && proposal.status !== "APPROVED") {
+    void fireEventTriggers("proposal.approved", {
+      organizationId: ctx.organizationId,
+      triggeredBy: ctx.userId,
+      proposalId: id,
+    });
+  }
 
   return NextResponse.json({ proposal: updated });
 }

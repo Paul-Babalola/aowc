@@ -10,6 +10,7 @@ function isValidProjectStatus(s: string): s is ProjectStatus {
   return (PROJECT_STATUSES as readonly string[]).includes(s);
 }
 import { writeAudit } from "@/lib/db/audit";
+import { fireEventTriggers } from "@/lib/workflows/event-trigger";
 
 const createSchema = z.object({
   name: z.string().min(1).max(200),
@@ -113,6 +114,12 @@ export async function POST(req: NextRequest) {
     resourceType: "Project",
     resourceId: project.id,
     diff: { name, fromTemplate: templateId ?? undefined },
+    projectId: project.id,
+  });
+
+  void fireEventTriggers("project.created", {
+    organizationId: ctx.organizationId,
+    triggeredBy: ctx.userId,
     projectId: project.id,
   });
 

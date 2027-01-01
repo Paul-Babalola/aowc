@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db/client";
 import { requireOrg, isNextResponse } from "@/lib/auth/require-org";
 import { writeAudit } from "@/lib/db/audit";
+import { fireEventTriggers } from "@/lib/workflows/event-trigger";
 
 const updateSchema = z.object({
   name: z.string().min(1).max(200).optional(),
@@ -76,6 +77,14 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     diff: { before: project, after: data },
     projectId: id,
   });
+
+  if (data.status === "COMPLETED" && project.status !== "COMPLETED") {
+    void fireEventTriggers("project.completed", {
+      organizationId: ctx.organizationId,
+      triggeredBy: ctx.userId,
+      projectId: id,
+    });
+  }
 
   return NextResponse.json(updated);
 }

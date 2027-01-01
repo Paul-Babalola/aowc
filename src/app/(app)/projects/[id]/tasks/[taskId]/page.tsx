@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { TimerButton } from "@/components/timesheets/timer-button";
 
 type TabKey = "details" | "subtasks" | "comments" | "time" | "contributors";
 
@@ -431,7 +432,10 @@ function TimeTab({
       </div>
 
       <Card>
-        <CardHeader><CardTitle>Log time</CardTitle></CardHeader>
+        <CardHeader className="flex flex-row items-center justify-between">
+          <CardTitle>Log time</CardTitle>
+          <TimerButton projectId={projectId} taskId={taskId} />
+        </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-3">
             <div>
