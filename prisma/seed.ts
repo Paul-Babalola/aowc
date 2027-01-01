@@ -5,7 +5,7 @@ const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL! });
 const prisma = new PrismaClient({ adapter });
 
 function nameToEmail(name: string, domain: string): string {
-  if (name === "Paul Babalola") return "paulbabs2002@gmail.com";
+  if (name === "Paul Babalola") return "paul.babalola@payaza.africa";
   const clean = name.toLowerCase()
     .replace(/'/g, "").replace(/[-]/g, " ").replace(/[^a-z\s]/g, "")
     .trim().replace(/\s+/g, " ");
